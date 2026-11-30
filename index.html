@@ -99,11 +99,6 @@ table{border-collapse:collapse;width:100%}
 .overlay label.f{margin-bottom:8px}
 .overlay input{width:100%}
 .err-msg{color:var(--red);font-size:12px;min-height:16px;margin:4px 0}
-.rpt-chk{font-weight:700;color:var(--navy)}
-.rbtn{border:1px solid var(--hair);background:#fff;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;color:var(--stone);white-space:nowrap}
-.rbtn.on{background:var(--green);border-color:var(--green);color:#fff}
-.wl.norpt .body{opacity:.55}
-.rpt-note{font-size:12px;color:var(--steel);margin:-2px 0 6px}
 .livebar{position:sticky;top:52px;z-index:19;display:flex;gap:10px;align-items:center;justify-content:center;background:#FFF4D6;border-bottom:1px solid #F0D28A;color:#7A5200;padding:7px 12px;font-weight:600;font-size:13px}
 .cf-diff td.chg{background:#FBE9E9;color:#C0392B;font-weight:700}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy-deep);color:#fff;padding:10px 18px;border-radius:9999px;font-weight:600;box-shadow:0 6px 20px rgba(22,46,84,.3);z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
@@ -264,7 +259,6 @@ table{border-collapse:collapse;width:100%}
     <div class="row">
       <button class="btn primary sm" id="wlAdd">항목 추가</button>
       <label class="hint"><input type="checkbox" id="wlSplit"> 줄마다 별도 항목으로 추가</label>
-      <label class="hint rpt-chk"><input type="checkbox" id="wlReport"> 일일 보고에 포함</label>
       <span class="hint">태그를 눌러 선택 (여러 개 가능)</span>
     </div>
   </div>
@@ -381,7 +375,6 @@ table{border-collapse:collapse;width:100%}
     <div class="row">
       <button class="btn primary sm" id="lgSave">저장</button>
       <button class="btn sm" id="lgCancel" hidden>수정 취소</button>
-      <label class="hint rpt-chk"><input type="checkbox" id="lgReport"> 일일 보고에 포함</label>
       <label class="hint" id="lgSplitWrap"><input type="checkbox" id="lgSplit"> 줄마다 별도 항목으로 추가</label>
       <span class="hint">태그를 눌러 선택 (여러 개 가능) · 저장하면 해당 날짜의 업무일지에 추가되고 일일 입력·일일 보고에도 함께 표시됩니다.</span>
     </div>
@@ -1244,9 +1237,7 @@ async function renderReport(force){const d=rDate.value||today();rDate.value=d;co
     refH+=`</tbody></table>`;}
   h+=`<div class="two"><div>${compH}</div><div>${refH}${row.memo?`<h3>일 메모</h3><div class="memo">${esc(row.memo)}</div>`:''}</div></div>`;
   if(!refH&&!row.memo)h=h.replace('<div class="two"><div>','<div class="two" style="grid-template-columns:1fr;max-width:460px"><div>');
-  const rptItems=items.filter(it=>it.report),exItems=items.filter(it=>!it.report);
-  if(rptItems.length)h+=`<h3>주요 업무 · 특이사항</h3><div>${rptItems.map(it=>`<div class="wl"><div class="body">${(it.tags||[]).map(t=>tagChip(t,true,true)).join('')}<div>${esc(it.content)}</div></div></div>`).join('')}</div>`;
-  if(items.length)h+=`<div class="noprint rpt-note" style="margin-top:6px">업무일지 ${items.length}건 중 ${rptItems.length}건 보고${exItems.length?` · <a href="#" id="rptShowEx">제외 ${exItems.length}건 보기</a>`:''}</div><div class="noprint" id="rptExList" hidden>${exItems.map(it=>`<div class="wl norpt" data-id="${it.id}"><div class="body">${(it.tags||[]).map(t=>tagChip(t,true,true)).join('')}<div>${esc(it.content)}</div></div><div class="ops">${rptBtn(it)}</div></div>`).join('')}</div>`;
+  if(items.length)h+=`<h3>주요 업무 · 특이사항</h3><div>${items.map(it=>`<div class="wl"><div class="body">${(it.tags||[]).map(t=>tagChip(t,true,true)).join('')}<div>${esc(it.content)}</div></div></div>`).join('')}</div>`;
   h+=wfH;
   h+=`<div class="rf"><span>가평크루즈 크루즈 사업본부 · 일일매출 시스템</span><span>출력 ${fmtTs(new Date().toISOString())}</span></div>`;
   // ---- 2페이지: 항차일지 보고 ----
@@ -1259,9 +1250,7 @@ async function renderReport(force){const d=rDate.value||today();rDate.value=d;co
     list.forEach(e=>{const v=byKey[e.key];h+=`<tr><td class="c"><b>${esc(e.name)}</b></td><td class="c">${v?esc(v.product||''):''}${v&&v.time?`<div class="hint">(${esc(v.time)})</div>`:''}</td><td class="c">${v?esc(v.status):'-'}</td><td class="num">${e.staff_count?fmt(e.staff_count):'-'}</td><td class="l">${esc(e.staff||'')}</td><td class="l" style="white-space:pre-wrap">${esc(e.reaction||'')}</td><td class="l" style="white-space:pre-wrap">${esc(e.note||'')}</td></tr>`;});
     h+=`<tr class="tot"><td class="c" colspan="3">합계</td><td class="num">${fmt(tot)}</td><td class="l hint" colspan="3">${list.length}개 항차 기록</td></tr></tbody></table>`;
     h+=`<div class="rf"><span>가평크루즈 크루즈 사업본부 · 일일매출 시스템</span><span>2 / 2</span></div>`;}
-  el.innerHTML=h;$('#rState').textContent=`저장됨 (${fmtTs(row.updated_at)} ${row.updated_by||''})`;
-  const sx=$('#rptShowEx');if(sx)sx.onclick=(e)=>{e.preventDefault();const L=$('#rptExList');L.hidden=!L.hidden;sx.textContent=L.hidden?`제외 ${exItems.length}건 보기`:'제외 목록 닫기';};
-  bindRptButtons(el,()=>renderReport());}
+  el.innerHTML=h;$('#rState').textContent=`저장됨 (${fmtTs(row.updated_at)} ${row.updated_by||''})`;}
 rDate.onchange=()=>renderReport();$('#rPrev').onclick=()=>{rDate.value=addDays(rDate.value||today(),-1);renderReport();};$('#rNext').onclick=()=>{rDate.value=addDays(rDate.value||today(),1);renderReport();};
 $('#rToday').onclick=()=>{rDate.value=today();renderReport();};$('#rReload').onclick=()=>renderReport(true);
 $('#rPrint').onclick=()=>{if(!$('#rpt').innerHTML){toast('먼저 보고서를 불러오세요.',true);return;}const d=rDate.value;const old=document.title;document.title=`일일매출보고_${d.replace(/-/g,'')}`;window.print();setTimeout(()=>document.title=old,1000);};
@@ -1286,24 +1275,20 @@ let pickedTags=new Set();
 function renderTagPickers(){$('#wlTags').innerHTML=tags.map(t=>tagChip(t.name,pickedTags.has(t.name))).join('');
   $$('#wlTags [data-tag]').forEach(el=>el.onclick=()=>{const n=el.dataset.tag;pickedTags.has(n)?pickedTags.delete(n):pickedTags.add(n);renderTagPickers();});
   renderLogTagFilter();if(typeof renderLgTags==='function')renderLgTags();}
-const rptBtn=(it)=>`<button class="rbtn${it.report?' on':''}" data-rpt="${it.id}" title="${it.report?'일일 보고에 포함됨 — 누르면 제외':'일일 보고에서 제외됨 — 누르면 포함'}">${it.report?'보고 ✓':'보고 제외'}</button>`;
-async function toggleReport(id,on){const j=await api('업무보고설정',{id,report:on});const d=j.item.sales_date;if(worklogByDate[d])worklogByDate[d]=worklogByDate[d].map(x=>x.id===id?j.item:x);logItems=logItems.map(x=>x.id===id?j.item:x);return j.item;}
-function bindRptButtons(root,after){root.querySelectorAll('[data-rpt]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const it=await toggleReport(+b.dataset.rpt,!b.classList.contains('on'));toast(it.report?'일일 보고에 포함했습니다.':'일일 보고에서 제외했습니다.');after&&after();}catch(e){toast(e.message,true);b.disabled=false;}});}
 function renderWorklog(){const d=dDate.value;const items=worklogByDate[d]||[];const el=$('#wlList');
   if(!items.length){el.className='hint';el.textContent='기록 없음';return;}el.className='';
-  el.innerHTML=`<div class="rpt-note">보고 ✓ 항목만 일일 보고에 표시됩니다 (${items.filter(x=>x.report).length}/${items.length}건 포함)</div>`+items.map(it=>`<div class="wl${it.report?'':' norpt'}" data-id="${it.id}"><div class="body">${(it.tags||[]).map(t=>tagChip(t,true,true)).join('')}<div>${esc(it.content)}</div><div class="meta">${esc(it.updated_by||'')} ${esc(fmtTs(it.updated_at))}</div></div>
-    <div class="ops">${rptBtn(it)}<button class="btn sm" data-edit="${it.id}">수정</button><button class="btn sm danger" data-del="${it.id}">삭제</button></div></div>`).join('');
-  bindRptButtons(el,renderWorklog);
+  el.innerHTML=items.map(it=>`<div class="wl" data-id="${it.id}"><div class="body">${(it.tags||[]).map(t=>tagChip(t,true,true)).join('')}<div>${esc(it.content)}</div><div class="meta">${esc(it.updated_by||'')} ${esc(fmtTs(it.updated_at))}</div></div>
+    <div class="ops"><button class="btn sm" data-edit="${it.id}">수정</button><button class="btn sm danger" data-del="${it.id}">삭제</button></div></div>`).join('');
   el.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('이 항목을 삭제할까요?'))return;try{await api('업무삭제',{id:+b.dataset.del});worklogByDate[d]=items.filter(x=>x.id!==+b.dataset.del);renderWorklog();toast('삭제됨');}catch(e){toast(e.message,true);}});
-  el.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const it=items.find(x=>x.id===+b.dataset.edit);$('#wlText').value=it.content;pickedTags=new Set(it.tags||[]);$('#wlReport').checked=!!it.report;renderTagPickers();$('#wlAdd').textContent='수정 저장';$('#wlAdd').dataset.editId=it.id;$('#wlText').focus();});}
+  el.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const it=items.find(x=>x.id===+b.dataset.edit);$('#wlText').value=it.content;pickedTags=new Set(it.tags||[]);renderTagPickers();$('#wlAdd').textContent='수정 저장';$('#wlAdd').dataset.editId=it.id;$('#wlText').focus();});}
 $('#wlAdd').onclick=async()=>{const d=dDate.value;const text=$('#wlText').value.trim();if(!text){toast('내용을 입력하세요.',true);return;}
   if(!session){showLogin('login');return;}
   const editId=$('#wlAdd').dataset.editId?+$('#wlAdd').dataset.editId:null;
   const parts=(!editId&&$('#wlSplit').checked)?text.split(/\n+/).map(s=>s.trim()).filter(Boolean):[text];
   try{const base=(worklogByDate[d]||[]).length;
-    for(let i=0;i<parts.length;i++){const j=await api('업무저장',{id:editId,sales_date:d,content:parts[i],tags:[...pickedTags],report:$('#wlReport').checked,seq:editId?undefined:base+i,device_id:deviceId});
+    for(let i=0;i<parts.length;i++){const j=await api('업무저장',{id:editId,sales_date:d,content:parts[i],tags:[...pickedTags],seq:editId?undefined:base+i,device_id:deviceId});
       worklogByDate[d]=worklogByDate[d]||[];if(editId){worklogByDate[d]=worklogByDate[d].map(x=>x.id===editId?j.item:x);}else worklogByDate[d].push(j.item);}
-    $('#wlText').value='';pickedTags=new Set();$('#wlReport').checked=false;renderTagPickers();$('#wlAdd').textContent='항목 추가';delete $('#wlAdd').dataset.editId;renderWorklog();toast(editId?'수정됨':'추가됨');}
+    $('#wlText').value='';pickedTags=new Set();renderTagPickers();$('#wlAdd').textContent='항목 추가';delete $('#wlAdd').dataset.editId;renderWorklog();toast(editId?'수정됨':'추가됨');}
   catch(e){toast(e.message,true);}};
 
 /* ============ 주간 현황 ============ */
@@ -1399,9 +1384,9 @@ function renderLogTagFilter(){const el=$('#lTags');if(!el)return;el.innerHTML=ta
 async function searchLog(){try{const j=await api('업무검색',{from:$('#lFrom').value,to:$('#lTo').value,tags:[...logTagFilter],q:$('#lQ').value});logItems=j.items;
   $('#lCount').textContent=`${logItems.length}건`;
   const byDate={};logItems.forEach(it=>(byDate[it.sales_date]=byDate[it.sales_date]||[]).push(it));
-  $('#lList').innerHTML=Object.keys(byDate).sort().reverse().map(d=>{const dt=d2(d);return `<div class="daylabel"><a href="#" data-goday="${d}">${d} (${WD[dt.getDay()]})</a></div>`+byDate[d].map(it=>`<div class="wl${it.report?'':' norpt'}" data-id="${it.id}"><div class="body">${(it.tags||[]).map(t=>tagChip(t,true,true)).join('')}<div>${esc(it.content)}</div><div class="meta">${esc(it.updated_by||'')} ${esc(fmtTs(it.updated_at))}</div></div>
-    <div class="ops">${rptBtn(it)}<button class="btn sm" data-ledit="${it.id}">수정</button><button class="btn sm danger" data-ldel="${it.id}">삭제</button></div></div>`).join('');}).join('')||'<div class="hint">기록 없음</div>';
-  bindGoDay($('#lList'));bindRptButtons($('#lList'),()=>{const byDate2={};logItems.forEach(it=>(byDate2[it.sales_date]=byDate2[it.sales_date]||[]).push(it));$$('#lList .wl').forEach(w=>{const it=logItems.find(x=>x.id===+w.dataset.id);if(!it)return;w.classList.toggle('norpt',!it.report);const b=w.querySelector('[data-rpt]');b.className='rbtn'+(it.report?' on':'');b.textContent=it.report?'보고 ✓':'보고 제외';b.disabled=false;});});
+  $('#lList').innerHTML=Object.keys(byDate).sort().reverse().map(d=>{const dt=d2(d);return `<div class="daylabel"><a href="#" data-goday="${d}">${d} (${WD[dt.getDay()]})</a></div>`+byDate[d].map(it=>`<div class="wl" data-id="${it.id}"><div class="body">${(it.tags||[]).map(t=>tagChip(t,true,true)).join('')}<div>${esc(it.content)}</div><div class="meta">${esc(it.updated_by||'')} ${esc(fmtTs(it.updated_at))}</div></div>
+    <div class="ops"><button class="btn sm" data-ledit="${it.id}">수정</button><button class="btn sm danger" data-ldel="${it.id}">삭제</button></div></div>`).join('');}).join('')||'<div class="hint">기록 없음</div>';
+  bindGoDay($('#lList'));
   $$('#lList [data-ledit]').forEach(b=>b.onclick=()=>lgEdit(logItems.find(x=>x.id===+b.dataset.ledit)));
   $$('#lList [data-ldel]').forEach(b=>b.onclick=async()=>{const it=logItems.find(x=>x.id===+b.dataset.ldel);if(!confirm(`${it.sales_date} 기록을 삭제할까요?\n"${it.content.slice(0,40)}"`))return;
     try{await api('업무삭제',{id:it.id});delete worklogByDate[it.sales_date];if(lgEditId===it.id)lgReset();toast('삭제됨');searchLog();}catch(e){toast(e.message,true);}});
@@ -1413,16 +1398,16 @@ function renderLgTags(){const el=$('#lgTags');if(!el)return;el.innerHTML=tags.ma
 function lgInit(){if(!$('#lgDate').value)$('#lgDate').value=today();if(!$('#lgAuthor').value)$('#lgAuthor').value=LS.get('dsAuthor_v1','')||myName();renderLgTags();lgLockMsg();}
 function lgLockMsg(){const d=$('#lgDate').value;const ago=d?Math.round((Date.parse(today())-Date.parse(d))/86400000):0;const el=$('#lgLock');
   if(!canEdit()&&d&&(ago<0||ago>=formDays)){el.textContent=`'입력' 권한은 ${formDays===1?'당일':'최근 '+formDays+'일'}만 기록할 수 있습니다.`;el.style.color='var(--red)';}else{el.textContent='';}}
-function lgEdit(it){if(!it)return;lgEditId=it.id;$('#lgDate').value=it.sales_date;$('#lgAuthor').value=it.updated_by||myName();$('#lgText').value=it.content;lgTags=new Set(it.tags||[]);$('#lgReport').checked=!!it.report;renderLgTags();
+function lgEdit(it){if(!it)return;lgEditId=it.id;$('#lgDate').value=it.sales_date;$('#lgAuthor').value=it.updated_by||myName();$('#lgText').value=it.content;lgTags=new Set(it.tags||[]);renderLgTags();
   $('#lgTitle').textContent=`업무 기록 수정 (${it.sales_date})`;$('#lgSave').textContent='수정 저장';$('#lgCancel').hidden=false;$('#lgSplitWrap').hidden=true;lgLockMsg();$('#lgCard').scrollIntoView({behavior:'smooth',block:'start'});$('#lgText').focus();}
-function lgReset(){lgEditId=null;$('#lgText').value='';lgTags=new Set();$('#lgReport').checked=false;renderLgTags();$('#lgTitle').textContent='업무 기록 추가';$('#lgSave').textContent='저장';$('#lgCancel').hidden=true;$('#lgSplitWrap').hidden=false;}
+function lgReset(){lgEditId=null;$('#lgText').value='';lgTags=new Set();renderLgTags();$('#lgTitle').textContent='업무 기록 추가';$('#lgSave').textContent='저장';$('#lgCancel').hidden=true;$('#lgSplitWrap').hidden=false;}
 $('#lgCancel').onclick=lgReset;$('#lgDate').onchange=lgLockMsg;
 $('#lgSave').onclick=async()=>{if(!session){showLogin('login');return;}const d=$('#lgDate').value;const author=$('#lgAuthor').value.trim();const text=$('#lgText').value.trim();
   if(!d){toast('날짜를 선택하세요.',true);return;}if(!author){toast('작성자 이름을 입력하세요.',true);$('#lgAuthor').focus();return;}if(!text){toast('내용을 입력하세요.',true);$('#lgText').focus();return;}
   LS.set('dsAuthor_v1',author);const parts=(!lgEditId&&$('#lgSplit').checked)?text.split(/\n+/).map(x=>x.trim()).filter(Boolean):[text];
   $('#lgSave').disabled=true;
   try{let base=0;if(!lgEditId){try{const j0=await api('업무검색',{from:d,to:d,tags:[],q:''});base=j0.items.length;}catch{}}
-    for(let i=0;i<parts.length;i++)await api('업무저장',{id:lgEditId,sales_date:d,content:parts[i],tags:[...lgTags],author,report:$('#lgReport').checked,seq:lgEditId?undefined:base+i,device_id:deviceId});
+    for(let i=0;i<parts.length;i++)await api('업무저장',{id:lgEditId,sales_date:d,content:parts[i],tags:[...lgTags],author,seq:lgEditId?undefined:base+i,device_id:deviceId});
     delete worklogByDate[d];const wasEdit=!!lgEditId;lgReset();toast(wasEdit?'수정되었습니다.':`${d}에 ${parts.length}건 추가되었습니다.`);
     if(d<$('#lFrom').value)$('#lFrom').value=d;if(d>$('#lTo').value)$('#lTo').value=d;searchLog();}
   catch(e){toast(e.message,true);}
