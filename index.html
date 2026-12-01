@@ -1155,12 +1155,13 @@ const WX_CODE={0:['맑음','☀️'],1:['대체로 맑음','🌤️'],2:['구름
   61:['약한 비','🌦️'],63:['비','🌧️'],65:['강한 비','🌧️'],66:['어는 비','🌧️'],67:['강한 어는 비','🌧️'],71:['약한 눈','🌨️'],73:['눈','🌨️'],75:['강한 눈','❄️'],77:['싸락눈','🌨️'],80:['약한 소나기','🌦️'],81:['소나기','🌧️'],82:['강한 소나기','⛈️'],85:['약한 소낙눈','🌨️'],86:['소낙눈','❄️'],95:['뇌우','⛈️'],96:['뇌우·우박','⛈️'],99:['강한 뇌우·우박','⛈️']};
 let curWx=null,wxTimer=null,wxSeq=0;
 const wxFmt=(v)=>v==null?'-':(Math.round(v*10)/10).toFixed(1).replace(/\.0$/,'')+'°';
-async function fetchWeather(d){const old=(Date.parse(today())-Date.parse(d))/86400000>80; // 80일 이전은 과거 관측(재분석) API
+async function fetchWeather(d,forceArchive){const old=forceArchive||(Date.parse(today())-Date.parse(d))/86400000>60; // 60일 이전은 과거 관측(재분석) API
   const host=old?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast';
   const url=`${host}?latitude=${WX_LOC.lat}&longitude=${WX_LOC.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min&timezone=Asia%2FSeoul&start_date=${d}&end_date=${d}`;
   const ctrl=new AbortController();const tm=setTimeout(()=>ctrl.abort(),10000);
   try{const r=await fetch(url,{signal:ctrl.signal});const j=await r.json();if(!r.ok||!j.daily||!j.daily.time||!j.daily.time.length)throw new Error((j&&j.reason)||'응답 없음');
     const D=j.daily,code=D.weather_code?D.weather_code[0]:null;
+    if(D.temperature_2m_max[0]==null&&!old)return fetchWeather(d,true); // 예보 API 범위 밖(값 없음) → 과거 관측 API
     return {tmin:D.temperature_2m_min[0],tmax:D.temperature_2m_max[0],feel_min:D.apparent_temperature_min[0],feel_max:D.apparent_temperature_max[0],code,text:(WX_CODE[code]||['-'])[0],loc:WX_LOC.name,src:'open-meteo',final:d<today(),fetched_at:new Date().toISOString()};}
   finally{clearTimeout(tm);}}
 function renderWeather(w,state){const ico=$('#wxIco'),tx=$('#wxText'),tp=$('#wxTemp'),fl=$('#wxFeel'),mt=$('#wxMeta');
