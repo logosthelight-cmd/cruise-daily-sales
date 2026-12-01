@@ -99,6 +99,14 @@ table{border-collapse:collapse;width:100%}
 .overlay label.f{margin-bottom:8px}
 .overlay input{width:100%}
 .err-msg{color:var(--red);font-size:12px;min-height:16px;margin:4px 0}
+.wx{display:flex;align-items:center;gap:12px;margin-top:10px;padding:8px 14px;border:1px solid var(--hair);border-radius:12px;background:linear-gradient(90deg,var(--sky100),#fff)}
+.wx-ico{font-size:28px;line-height:1}
+.wx-main{flex:1;min-width:0}
+.wx-line{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+.wx-line b{font-size:15px;color:var(--navy)}
+.wx-t{font-weight:700;color:var(--ink)}
+.wx-t .lo{color:#2E5C9A}.wx-t .hi{color:#C0392B}
+.wx-f{color:var(--slate);font-size:13px}
 .livebar{position:sticky;top:52px;z-index:19;display:flex;gap:10px;align-items:center;justify-content:center;background:#FFF4D6;border-bottom:1px solid #F0D28A;color:#7A5200;padding:7px 12px;font-weight:600;font-size:13px}
 .cf-diff td.chg{background:#FBE9E9;color:#C0392B;font-weight:700}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy-deep);color:#fff;padding:10px 18px;border-radius:9999px;font-weight:600;box-shadow:0 6px 20px rgba(22,46,84,.3);z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
@@ -196,6 +204,7 @@ table{border-collapse:collapse;width:100%}
         <button class="btn primary" id="dSave">저장</button>
       </div>
     </div>
+    <div class="wx" id="wxBox"><span class="wx-ico" id="wxIco">⏳</span><div class="wx-main"><div class="wx-line"><b id="wxText">기상정보 불러오는 중…</b><span class="wx-t" id="wxTemp"></span><span class="wx-f" id="wxFeel"></span></div><div class="hint" id="wxMeta">가평군 설악면</div></div><button class="btn sm" id="wxRefresh" type="button" title="기상정보 다시 불러오기">↻</button></div>
     <div class="notice" id="dLock" hidden></div>
     <details id="kkBox" style="margin-top:8px;border:1px dashed var(--hair);border-radius:10px;padding:8px 12px;background:var(--soft)">
       <summary style="cursor:pointer;font-weight:600;color:var(--navy)">카톡 매출현황 붙여넣기 → 자동 입력</summary>
@@ -1064,7 +1073,7 @@ function readForm(){const row=emptyRow(dDate.value);$$('#tab-daily [data-f]').fo
   row.etc_rev=Number($('#fEtc').value||0);row.hyojeong_rev=Number($('#fHyo').value||0);row.cvs_rev=Number($('#fCvs').value||0);row.goods_rev=Number($('#fGoods').value||0);
   row.pos_pax=$('#fPosPax').value===''?null:Number($('#fPosPax').value);row.etc_note=$('#fEtcNote').value.trim()||null;row.memo=$('#fMemo').value.trim()||null;
   const cur=cache[dDate.value];row.extra_pax=cur?Number(cur.extra_pax||0):0;row.extra_pax_note=cur?(cur.extra_pax_note||null):null; // 구버전 필드 보존
-  row.items=readItems();row.extra_voyages=readExtras();return row;}
+  row.items=readItems();row.extra_voyages=readExtras();if(curWx&&curWx.date===row.sales_date)row.weather=curWx.w;return row;}
 function fillForm(row){dailyDirty=false;row=row||emptyRow(dDate.value);$$('#tab-daily [data-f]').forEach(el=>{const v=row[el.dataset.f];el.value=(v==null?'':(el.type==='number'&&v===0?'':v));if(el.tagName==='SELECT')el.value=v||'운항';});
   for(let v=1;v<=5;v++){const r=prod(row.sales_date||dDate.value,v);const pe=$(`[data-f="v${v}_product"]`),te=$(`[data-f="v${v}_time"]`);if(!pe.value)pe.value=r.name;if(!te.value)te.value=r.time;}
   const z=(v)=>(v==null||v===0)?'':v;$('#fEtc').value=z(row.etc_rev);$('#fHyo').value=z(row.hyojeong_rev);$('#fCvs').value=z(row.cvs_rev);$('#fGoods').value=z(row.goods_rev);
@@ -1084,7 +1093,7 @@ function recalc(){const row=readForm();const a=aggregate([row]);
   $('#dState').textContent=warn;$('#dState').style.color=warn?'var(--red)':'';}
 async function loadDay(){const d=dDate.value;if(!d)return;$('#dLock').hidden=true;
   try{if(!cache[d]||!worklogByDate[d])await loadRange(d,d);}catch(e){toast(e.message,true);}
-  fillForm(cache[d]);renderWorklog();
+  fillForm(cache[d]);renderWorklog();loadWeather(d);
   const ago=Math.round((Date.parse(today())-Date.parse(d))/86400000);
   if(!canEdit()&&(ago<0||ago>=formDays)){$('#dLock').hidden=false;$('#dLock').textContent=ago<0?'미래 날짜는 입력할 수 없습니다.':`'입력' 권한은 ${formDays===1?'당일':'오늘 포함 최근 '+formDays+'일'}만 입력·수정할 수 있습니다. 이 날짜의 수정은 '수정' 권한자에게 요청하세요.`;}
   $('#dState').textContent=cache[d]?`저장됨 (${fmtTs(cache[d].updated_at)} ${cache[d].updated_by||''})`:'미입력';}
@@ -1140,13 +1149,43 @@ async function saveVlog(force){if(!session){showLogin('login');return;}const d=v
 vDate.onchange=loadVlog;$('#vPrev').onclick=()=>{vDate.value=addDays(vDate.value,-1);loadVlog();};$('#vNext').onclick=()=>{vDate.value=addDays(vDate.value,1);loadVlog();};$('#vToday').onclick=()=>{vDate.value=today();loadVlog();};
 $('#vSave').onclick=()=>saveVlog(false);$('#vSave2').onclick=()=>saveVlog(false);
 
+/* ============ 기상정보 (v2.10 · Open-Meteo · 가평군 설악면) ============ */
+const WX_LOC={name:'가평군 설악면',lat:37.66,lon:127.49};
+const WX_CODE={0:['맑음','☀️'],1:['대체로 맑음','🌤️'],2:['구름 조금','⛅'],3:['흐림','☁️'],45:['안개','🌫️'],48:['짙은 안개','🌫️'],51:['약한 이슬비','🌦️'],53:['이슬비','🌦️'],55:['강한 이슬비','🌧️'],56:['어는 이슬비','🌧️'],57:['어는 이슬비','🌧️'],
+  61:['약한 비','🌦️'],63:['비','🌧️'],65:['강한 비','🌧️'],66:['어는 비','🌧️'],67:['강한 어는 비','🌧️'],71:['약한 눈','🌨️'],73:['눈','🌨️'],75:['강한 눈','❄️'],77:['싸락눈','🌨️'],80:['약한 소나기','🌦️'],81:['소나기','🌧️'],82:['강한 소나기','⛈️'],85:['약한 소낙눈','🌨️'],86:['소낙눈','❄️'],95:['뇌우','⛈️'],96:['뇌우·우박','⛈️'],99:['강한 뇌우·우박','⛈️']};
+let curWx=null,wxTimer=null,wxSeq=0;
+const wxFmt=(v)=>v==null?'-':(Math.round(v*10)/10).toFixed(1).replace(/\.0$/,'')+'°';
+async function fetchWeather(d){const old=(Date.parse(today())-Date.parse(d))/86400000>80; // 80일 이전은 과거 관측(재분석) API
+  const host=old?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast';
+  const url=`${host}?latitude=${WX_LOC.lat}&longitude=${WX_LOC.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min&timezone=Asia%2FSeoul&start_date=${d}&end_date=${d}`;
+  const ctrl=new AbortController();const tm=setTimeout(()=>ctrl.abort(),10000);
+  try{const r=await fetch(url,{signal:ctrl.signal});const j=await r.json();if(!r.ok||!j.daily||!j.daily.time||!j.daily.time.length)throw new Error((j&&j.reason)||'응답 없음');
+    const D=j.daily,code=D.weather_code?D.weather_code[0]:null;
+    return {tmin:D.temperature_2m_min[0],tmax:D.temperature_2m_max[0],feel_min:D.apparent_temperature_min[0],feel_max:D.apparent_temperature_max[0],code,text:(WX_CODE[code]||['-'])[0],loc:WX_LOC.name,src:'open-meteo',final:d<today(),fetched_at:new Date().toISOString()};}
+  finally{clearTimeout(tm);}}
+function renderWeather(w,state){const ico=$('#wxIco'),tx=$('#wxText'),tp=$('#wxTemp'),fl=$('#wxFeel'),mt=$('#wxMeta');
+  if(!w){ico.textContent=state==='loading'?'⏳':'—';tx.textContent=state==='loading'?'기상정보 불러오는 중…':'기상정보를 불러오지 못했습니다';tp.innerHTML='';fl.textContent='';mt.textContent=WX_LOC.name+(state==='error'?' · ↻ 버튼으로 다시 시도':'');return;}
+  ico.textContent=(WX_CODE[w.code]||['','🌡️'])[1];tx.textContent=w.text||'-';
+  tp.innerHTML=`최저 <span class="lo">${wxFmt(w.tmin)}</span> / 최고 <span class="hi">${wxFmt(w.tmax)}</span>`;
+  fl.textContent=`체감 ${wxFmt(w.feel_min)} ~ ${wxFmt(w.feel_max)}`;
+  mt.textContent=`${w.loc||WX_LOC.name} · ${w.final?'관측 기준':'예보 기준'} · ${fmtTs(w.fetched_at)} 갱신${state==='stored'?' (저장값)':''}`;}
+async function loadWeather(d,force){if(!d)return;const seq=++wxSeq;clearTimeout(wxTimer);
+  const stored=cache[d]&&cache[d].weather;
+  if(stored&&stored.final&&!force){curWx={date:d,w:stored};renderWeather(stored,'stored');return;} // 지난 날짜 확정값은 그대로
+  if(stored)renderWeather(stored,'stored');else renderWeather(null,'loading');
+  try{const w=await fetchWeather(d);if(seq!==wxSeq||dDate.value!==d)return;curWx={date:d,w};renderWeather(w,'live');}
+  catch(e){if(seq!==wxSeq)return;if(stored){curWx={date:d,w:stored};renderWeather(stored,'stored');}else{curWx=null;renderWeather(null,'error');}}
+  if(d===today())wxTimer=setTimeout(()=>{if(dDate.value===d)loadWeather(d);},60*60*1000); // 오늘은 1시간마다 자동 갱신
+}
+$('#wxRefresh').onclick=()=>loadWeather(dDate.value,true);
+
 /* ============ 동시 수정 방지 · 실시간 갱신 (v2.8) ============ */
 let dailyDirty=false,vlogDirty=false,cfCtx=null;
 const FIELD_LABEL=(k)=>{const m=k.match(/^v(\d)_(\w+)$/);if(m){const L={adult:'현장일반',disc:'현장우대',free:'현장무료',online:'온라인',rev:'매출',status:'운항',note:'비고',product:'상품',time:'시간'};return `${m[1]}항차 ${L[m[2]]||m[2]}`;}
   return {etc_rev:'기타 매출',etc_note:'기타 비고',hyojeong_rev:'효정1호',cvs_rev:'선내 편의점',goods_rev:'굿즈샵',pos_pax:'포스상 인원',memo:'일 메모',noshow_rev:'노쇼 매출',noshow_pax:'노쇼 인원',items:'참고 항목',extra_voyages:'추가 항차',extra_pax:'항차 외 인원',extra_pax_note:'항차 외 비고'}[k]||k;};
 const fmtVal=(k,v)=>{if(v==null||v==='')return '-';if(k==='items')return (v||[]).map(i=>`${i.kind} ${i.name||''} ${fmt(i.amount)}원/${fmt(i.qty)}`).join(', ')||'-';
   if(k==='extra_voyages')return (v||[]).map(e=>`${e.name}${e.time?'('+e.time+')':''} ${fmt(e.rev)}원`).join(', ')||'-';if(typeof v==='number')return fmt(v);return String(v);};
-function diffDaily(theirs,mine){const keys=Object.keys(mine).filter(k=>!['sales_date','updated_by','device_id','updated_at','created_at'].includes(k));const out=[];
+function diffDaily(theirs,mine){const keys=Object.keys(mine).filter(k=>!['sales_date','updated_by','device_id','updated_at','created_at','weather'].includes(k));const out=[];
   keys.forEach(k=>{const a=theirs?theirs[k]:null,b=mine[k];const na=(k==='items'||k==='extra_voyages')?JSON.stringify(a||[]):(a==null?'':String(a));const nb=(k==='items'||k==='extra_voyages')?JSON.stringify(b||[]):(b==null?'':String(b));
     if(na!==nb&&!(na===''&&nb==='0')&&!(na==='0'&&nb===''))out.push([FIELD_LABEL(k),fmtVal(k,a),fmtVal(k,b)]);});return out;}
 function diffVlog(theirs,mine){const A={},B={};((theirs&&theirs.entries)||[]).forEach(e=>A[e.key]=e);(mine.entries||[]).forEach(e=>B[e.key]=e);const out=[];
@@ -1264,7 +1303,7 @@ $('#kkApply').onclick=async()=>{if(!session){showLogin('login');return;}const re
   const existing=cache[pk.date];
   if(existing&&!confirm(`${pk.date} 에 이미 저장된 데이터가 있습니다 (${existing.updated_by||''}). 항차·편의점·굿즈샵 값을 카톡 내용으로 덮어쓸까요?\n(노쇼·참고 항목·기타·효정1호·메모는 유지됩니다)`)){res.textContent='취소됨';return;}
   const row=applyKakao(existing?JSON.parse(JSON.stringify(existing)):emptyRow(pk.date),pk);
-  fillForm(row);renderWorklog();
+  fillForm(row);renderWorklog();await loadWeather(pk.date);
   const vs=[...Object.keys(pk.voy).map(v=>v+'항차'),...pk.extras.map(e=>'['+e.name+']')].join('·');const lines=[`${pk.date} · ${vs} 읽음 · 편의점 ${pk.cvs==null?'-':fmt(pk.cvs)} · 굿즈샵 ${pk.goods==null?'-':fmt(pk.goods)}${pk.noshowRev!=null?' · 노쇼 '+fmt(pk.noshowRev)+'원 '+(pk.noshowPax||0)+'명':''}${pk.memo.length?' · 메모 '+pk.memo.length+'줄':''}${pk.cafe!=null?' · (마리나카페 '+fmt(pk.cafe)+'원은 앱 항목이 아니라 제외)':''}`];
   if(pk.warnings.length){res.style.color='var(--red)';lines.push('⚠ '+pk.warnings.join('\n⚠ '));lines.push('수치가 맞지 않아 자동 저장하지 않았습니다. 내용을 확인하고 저장 버튼을 눌러 주세요.');res.textContent=lines.join('\n');return;}
   if($('#kkAuto').checked){const okd=await saveDay();lines.push(okd?'✔ 검증 통과 → 저장했습니다.':'검증 통과했지만 저장되지 않았습니다 (다른 사용자 저장과 충돌 또는 오류). 안내창을 확인하세요.');}else lines.push('검증 통과. 저장 버튼을 눌러 주세요.');
