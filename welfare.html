@@ -75,8 +75,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
 
 
     <div class="f"><span>1. 명함상 소속기관 <em>*</em></span>
-      <select id="orgSel"><option>HJ천주천보수련원</option><option selected>효정글로벌통일재단</option><option value="기타">기타 (직접 입력)</option></select>
-      <input type="text" id="orgOther" placeholder="명함에 적힌 소속기관명을 입력해 주세요" maxlength="60" enterkeyhint="next" hidden style="margin-top:8px">
+      <select id="orgSel"><option>HJ천주천보수련원</option><option selected>효정글로벌통일재단</option></select>
     </div>
     <label class="f"><span>2. 명함상 성명 <em>*</em></span><input type="text" id="name" placeholder="예) 홍길동" maxlength="30" enterkeyhint="done"></label>
 
@@ -135,10 +134,9 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   var frm=$('#frm'),err=$('#err'),btn=$('#btnSubmit');
   var dev=LS.get('wfDev');if(!dev){dev=(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())).slice(0,32);LS.set('wfDev',dev);}
   // 소속기관 기본값: 효정글로벌통일재단 (기타 선택 시 직접 입력)
-  var orgSel=$('#orgSel'),orgOther=$('#orgOther');
-  function syncOrg(){orgOther.hidden=orgSel.value!=='기타';if(!orgOther.hidden)setTimeout(function(){orgOther.focus();},50);}
-  orgSel.addEventListener('change',syncOrg);
-  function orgVal(){return orgSel.value==='기타'?orgOther.value.trim():orgSel.value;}
+  var orgSel=$('#orgSel');
+  function syncOrg(){}
+  function orgVal(){return orgSel.value;}
   syncOrg();
   // URL 파라미터 ?use=굿즈샵 로 이용구분 미리 선택 (매장별 QR 쓸 때)
   try{var p=new URLSearchParams(location.search).get('use');if(p){var r=document.querySelector('#use input[value="'+p+'"]');if(r)r.checked=true;}}catch(e){}
@@ -155,7 +153,6 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   function validate(){
     if(!$('#consent').checked)return '개인정보 수집·이용 동의에 체크해 주세요.';
     if(!orgSel.value)return '명함상 소속기관을 선택해 주세요.';
-    if(orgSel.value==='기타'&&orgOther.value.trim().length<2)return '소속기관명을 입력해 주세요.';
     if($('#name').value.trim().length<2)return '명함상 성명을 입력해 주세요.';
     if(!val('rel'))return '본인과의 관계를 선택해 주세요.';
     if(!val('use'))return '이용구분을 선택해 주세요.';
