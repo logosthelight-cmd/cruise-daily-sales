@@ -98,7 +98,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
     </div>
 
     <div class="f" id="paxWrap" hidden><span>5. 탑승 인원 <em>*</em> <small style="font-weight:500;color:var(--steel)">(본인 포함, 함께 탑승하는 총 인원)</small></span>
-      <div class="stepper"><button type="button" id="paxMinus" aria-label="인원 줄이기">−</button><input type="number" id="pax" inputmode="numeric" min="1" max="30" step="1" value="1"><span class="unit">명</span><button type="button" id="paxPlus" aria-label="인원 늘리기">＋</button></div>
+      <div class="stepper"><button type="button" id="paxMinus" aria-label="인원 줄이기">−</button><input type="number" id="pax" inputmode="numeric" min="1" step="1" value="1"><span class="unit">명</span><button type="button" id="paxPlus" aria-label="인원 늘리기">＋</button></div>
       <div class="hint">본인부담은 1인당 2,000원으로 계산됩니다. 가족·지인만 탑승하는 경우 그 인원을 적어 주세요.</div>
     </div>
 
@@ -148,7 +148,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   document.querySelectorAll('#use input').forEach(function(r){r.addEventListener('change',syncPax);});syncPax();
   function paxVal(){var n=parseInt(paxEl.value,10);return isNaN(n)?0:n;}
   $('#paxMinus').onclick=function(){paxEl.value=Math.max(1,paxVal()-1);};
-  $('#paxPlus').onclick=function(){paxEl.value=Math.min(30,paxVal()+1);};
+  $('#paxPlus').onclick=function(){paxEl.value=paxVal()+1;};
   function fmtTs(iso){var d=new Date(iso);var z=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes());}
   function validate(){
     if(!$('#consent').checked)return '개인정보 수집·이용 동의에 체크해 주세요.';
@@ -156,7 +156,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
     if($('#name').value.trim().length<2)return '명함상 성명을 입력해 주세요.';
     if(!val('rel'))return '본인과의 관계를 선택해 주세요.';
     if(!val('use'))return '이용구분을 선택해 주세요.';
-    if(isCruise()&&(paxVal()<1||paxVal()>30))return '탑승 인원을 1~30명 사이로 입력해 주세요.';
+    if(isCruise()&&paxVal()<1)return '탑승 인원을 1명 이상 입력해 주세요.';
     return '';
   }
   frm.addEventListener('submit',function(e){
