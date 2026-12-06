@@ -35,6 +35,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
 .f input:focus,.f select:focus{outline:2px solid var(--sky);outline-offset:0;border-color:var(--sky)}
 .seg{display:grid;gap:8px;grid-template-columns:repeat(4,1fr)}
 .seg.three{grid-template-columns:repeat(3,1fr)}
+.seg.five{grid-template-columns:repeat(5,1fr)}
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg label{display:flex;align-items:center;justify-content:center;min-height:46px;border:1px solid var(--hair);border-radius:10px;background:#fff;font-weight:600;color:var(--slate);cursor:pointer;text-align:center;padding:6px 4px;font-size:14.5px;user-select:none}
 .seg input:checked+label{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -97,7 +98,11 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
       </div>
     </div>
 
-    <div class="f" id="paxWrap" hidden><span>5. 탑승 인원 <em>*</em> <small style="font-weight:500;color:var(--steel)">(본인 포함, 함께 탑승하는 총 인원)</small></span>
+    <div class="f" id="voyWrap" hidden><span>5. 항차 <em>*</em></span>
+      <div class="seg five" id="voy"><input type="radio" name="voy" id="v1" value="1"><label for="v1">1항차</label><input type="radio" name="voy" id="v2" value="2"><label for="v2">2항차</label><input type="radio" name="voy" id="v3" value="3"><label for="v3">3항차</label><input type="radio" name="voy" id="v4" value="4"><label for="v4">4항차</label><input type="radio" name="voy" id="v5" value="5"><label for="v5">5항차</label></div>
+    </div>
+
+    <div class="f" id="paxWrap" hidden><span>6. 탑승 인원 <em>*</em> <small style="font-weight:500;color:var(--steel)">(본인 포함, 함께 탑승하는 총 인원)</small></span>
       <div class="stepper"><button type="button" id="paxMinus" aria-label="인원 줄이기">−</button><input type="number" id="pax" inputmode="numeric" min="1" step="1" value="1"><span class="unit">명</span><button type="button" id="paxPlus" aria-label="인원 늘리기">＋</button></div>
       <div class="hint">본인부담은 1인당 2,000원으로 계산됩니다. 가족·지인만 탑승하는 경우 그 인원을 적어 주세요.</div>
     </div>
@@ -144,7 +149,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   function val(n){var r=document.querySelector('input[name="'+n+'"]:checked');return r?r.value:'';}
   var paxWrap=$('#paxWrap'),paxEl=$('#pax');
   function isCruise(){return val('use')==='크루즈 승선';}
-  function syncPax(){paxWrap.hidden=!isCruise();}
+  function syncPax(){paxWrap.hidden=!isCruise();$('#voyWrap').hidden=!isCruise();}
   document.querySelectorAll('#use input').forEach(function(r){r.addEventListener('change',syncPax);});syncPax();
   function paxVal(){var n=parseInt(paxEl.value,10);return isNaN(n)?0:n;}
   $('#paxMinus').onclick=function(){paxEl.value=Math.max(1,paxVal()-1);};
@@ -156,13 +161,14 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
     if($('#name').value.trim().length<2)return '명함상 성명을 입력해 주세요.';
     if(!val('rel'))return '본인과의 관계를 선택해 주세요.';
     if(!val('use'))return '이용구분을 선택해 주세요.';
+    if(isCruise()&&!val('voy'))return '항차(1~5항차)를 선택해 주세요.';
     if(isCruise()&&paxVal()<1)return '탑승 인원을 1명 이상 입력해 주세요.';
     return '';
   }
   frm.addEventListener('submit',function(e){
     e.preventDefault();
     var m=validate();err.textContent=m;if(m){return;}
-    var body={작업:'제출',consent:true,org_name:orgVal(),staff_name:$('#name').value.trim(),relation:val('rel'),use_type:val('use'),pax:isCruise()?paxVal():null,device_id:dev,website:$('#website').value};
+    var body={작업:'제출',consent:true,org_name:orgVal(),staff_name:$('#name').value.trim(),relation:val('rel'),use_type:val('use'),pax:isCruise()?paxVal():null,voyage:isCruise()?Number(val('voy')):null,device_id:dev,website:$('#website').value};
     btn.disabled=true;btn.textContent='등록 중…';
     var ctrl=('AbortController' in window)?new AbortController():null;var tm=setTimeout(function(){if(ctrl)ctrl.abort();},20000);
     fetch(API,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'text/plain'},signal:ctrl?ctrl.signal:undefined})
@@ -170,14 +176,14 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
       .then(function(j){
         if(!j.ok)throw new Error(j.error||'등록 실패');
         $('#rNo').textContent=j.receipt_no||'';$('#rTime').textContent=fmtTs(j.submitted_at||new Date().toISOString());
-        $('#rOrg').textContent=body.org_name;$('#rName').textContent=body.staff_name;$('#rRel').textContent=body.relation;$('#rUse').textContent=body.use_type+(body.pax?' · '+body.pax+'명':'');
+        $('#rOrg').textContent=body.org_name;$('#rName').textContent=body.staff_name;$('#rRel').textContent=body.relation;$('#rUse').textContent=body.use_type+(body.voyage?' · '+body.voyage+'항차':'')+(body.pax?' · '+body.pax+'명':'');
         frm.hidden=true;$('#done').hidden=false;window.scrollTo(0,0);
       })
       .catch(function(e){err.textContent=(e.name==='AbortError')?'서버 연결 시간 초과 — 통신 상태를 확인한 뒤 다시 눌러 주세요.':(e.message||'등록 실패');})
       .then(function(){clearTimeout(tm);btn.disabled=false;btn.textContent='등록하기';});
   });
   $('#btnAgain').onclick=function(){
-    document.querySelectorAll('#rel input,#use input').forEach(function(r){r.checked=false;});$('#consent').checked=false;err.textContent='';paxEl.value=1;syncPax();
+    document.querySelectorAll('#rel input,#use input,#voy input').forEach(function(r){r.checked=false;});$('#consent').checked=false;err.textContent='';paxEl.value=1;syncPax();
     $('#done').hidden=true;frm.hidden=false;window.scrollTo(0,0);
   };
 })();
