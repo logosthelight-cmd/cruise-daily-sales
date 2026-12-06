@@ -114,7 +114,7 @@ table{border-collapse:collapse;width:100%}
 .toast.err{background:var(--red)}
 .notes{font-size:12px;color:var(--slate)}
 .notes li{margin:2px 0}
-.wf-cancel td{color:var(--stone);text-decoration:line-through}.wf-cancel td .pill{text-decoration:none}#wfTbl td{white-space:nowrap}#wfTbl select{min-width:104px;text-align:left}#wfTbl input[data-k="credit_org"]{width:150px;text-align:left}#wfTbl select[data-k="relation"]{min-width:64px}
+.wf-cancel td{color:var(--stone);text-decoration:line-through}.wf-cancel td .pill{text-decoration:none}#wfTbl{width:100%;table-layout:fixed;font-size:12px}#wfTbl th,#wfTbl td{padding:4px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wfTbl th{font-size:11.5px;white-space:normal;line-height:1.25}#wfTbl input,#wfTbl select{width:100%!important;min-width:0!important;box-sizing:border-box;padding:4px 3px;font-size:12px}#wfTbl select{text-align:left;-webkit-appearance:none;appearance:none;padding:4px 14px 4px 4px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%2364748B'/%3E%3C/svg%3E") no-repeat right 4px center}#wfTbl td:last-child{white-space:normal!important;overflow:visible;text-overflow:clip;line-height:1.2}#wfTbl td:last-child .btn{padding:2px 5px;font-size:11px;margin:1px 0}#wfTbl td:last-child{text-align:center}#wfTbl td .btn.sm{padding:4px 6px;font-size:11.5px}#wfTbl td:nth-child(2){font-size:10.5px;letter-spacing:-.2px;text-overflow:clip}#wfTbl input[type=number]{-moz-appearance:textfield;text-align:right}#wfTbl input[type=number]::-webkit-inner-spin-button,#wfTbl input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}#wfTbl .pill{padding:2px 5px;font-size:10.5px;letter-spacing:-.3px}#wfTbl td:nth-child(15){font-size:11px}
 @media (max-width:720px){.hwrap{padding:8px 10px}main{padding:10px}.card{padding:12px}.tbl th,.tbl td{padding:5px 5px}}
 /* 일일 보고 */
 .rpt{max-width:820px;margin:0 auto;color:var(--ink)}
@@ -460,7 +460,7 @@ table{border-collapse:collapse;width:100%}
   <div class="card">
     <div class="row between"><h3 style="margin:0">내역 <span class="hint" id="wfCount"></span></h3>
       <div class="row" id="wfBulk" hidden><button class="btn sm" id="wfBulkDone">선택 건 청구완료</button><button class="btn sm" id="wfBulkReopen">선택 건 접수로 복원</button></div></div>
-    <div class="tblwrap" style="margin-top:8px"><table class="tbl" id="wfTbl"><thead><tr>
+    <div style="margin-top:8px"><table class="tbl" id="wfTbl"><colgroup><col style="width:2%"><col style="width:8%"><col style="width:4.5%"><col style="width:11%"><col style="width:5.5%"><col style="width:5%"><col style="width:8%"><col style="width:10.5%"><col style="width:3.5%"><col style="width:6.5%"><col style="width:6%"><col style="width:6%"><col style="width:4%"><col style="width:5.5%"><col style="width:3.5%"><col style="width:3.5%"><col style="width:7%"></colgroup><thead><tr>
       <th><input type="checkbox" id="wfAll" title="전체 선택"></th><th>접수번호</th><th>일자</th><th>소속기관</th><th>성명</th><th>관계</th><th>이용구분</th><th>외상 귀속</th><th>인원</th><th>이용금액</th><th>본인부담</th><th>외상액</th><th>비고</th><th>상태</th><th>입력자</th><th>저장</th><th>처리</th>
     </tr></thead><tbody id="wfBody"></tbody></table></div><datalist id="wfOrgList"><option value="HJ천주천보수련원"><option value="효정글로벌통일재단"></datalist>
     <div class="hint" style="margin-top:6px">상태: 접수(금액 미입력) → 금액확정(금액 입력됨) → 청구완료(월말 청구 후 '수정' 권한자가 처리). 취소 건은 대장·집계에서 제외됩니다. '입력' 권한은 당일 내역의 금액만 입력할 수 있습니다.</div>
@@ -1588,7 +1588,7 @@ function wfRender(){const tb=$('#wfBody');wfKpi(wfRows);$('#wfCount').textConten
   if(!wfRows.length){tb.innerHTML='<tr><td colspan="17" class="c hint">조회된 내역이 없습니다.</td></tr>';return;}
   tb.innerHTML=wfRows.map(r=>{const lock=!(canEdit()||(r.use_date===today()&&r.status!=='청구완료'));const dis=lock?' disabled':'';const st={'접수':'warn','금액확정':'ok','청구완료':'','취소':'err'}[r.status]||'';
     return `<tr data-id="${r.id}" class="${r.status==='취소'?'wf-cancel':''}">
-     <td class="c"><input type="checkbox" class="wfChk" data-id="${r.id}"></td><td class="c num">${esc(r.receipt_no||'')}</td><td class="c">${esc(r.use_date)}<div class="hint" style="font-size:11px">${esc(r.submitted_at?fmtTs(r.submitted_at).slice(-5):'')}</div></td>
+     <td class="c"><input type="checkbox" class="wfChk" data-id="${r.id}"></td><td class="c num">${esc(r.receipt_no||'')}</td><td class="c" title="${esc(r.use_date)}">${esc(r.use_date.slice(5))}<div class="hint" style="font-size:10.5px">${esc(r.submitted_at?fmtTs(r.submitted_at).slice(-5):'')}</div></td>
      <td class="l" style="white-space:normal;min-width:120px">${canEdit()?`<input type="text" data-k="org_name" value="${esc(r.org_name)}" maxlength="60" style="width:150px;text-align:left" title="명함상 소속기관 (수정 권한)">`:esc(r.org_name)}</td><td class="c">${canEdit()?`<input type="text" data-k="staff_name" value="${esc(r.staff_name)}" maxlength="30" style="width:80px;text-align:center" title="명함상 성명 (수정 권한)">`:esc(r.staff_name)}</td>
      <td class="c"><select data-k="relation"${dis}>${['본인','가족','지인','기타'].map(v=>`<option${v===r.relation?' selected':''}>${v}</option>`).join('')}</select></td>
      <td class="c"><select data-k="use_type"${dis}>${['크루즈 승선','굿즈샵','선내매점'].map(v=>`<option${v===r.use_type?' selected':''}>${v}</option>`).join('')}</select></td>
