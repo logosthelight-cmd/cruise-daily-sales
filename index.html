@@ -1674,7 +1674,7 @@ async function wfPdf(){const from=$('#wfFrom').value,to=$('#wfTo').value;if(!fro
   const sum=(arr,k)=>arr.reduce((a,r)=>a+(+r[k]||0),0);const num=v=>`<td class="num">${v==null||v===''?'<span style="color:var(--stone)">-</span>':fmt(v)}</td>`;
   const noAmt=rows.filter(r=>r.amount==null).length;
   const orgs=wfCreditOrgs(rows);const un=rows.filter(r=>!r.credit_org);
-  let h=`<div class="rh"><div><h1>${esc(title)}</h1><div class="sub">가평크루즈 · 천원단지 임직원 복지 할인 · 외상 정산용</div></div><div class="date"><b>${esc(period)}</b><span>취소 건 제외 · 이용금액은 매표·POS 기준</span></div></div>`;
+  let h=`<div class="rh"><div><h1>${esc(title)}</h1><div class="sub">가평크루즈 · 천원단지 임직원 복지 할인 · 외상 정산용</div></div><div class="date"><b>${esc(period)}</b><span>취소 건 제외 · 이용금액은 매표·POS 기준</span><span style="display:block;font-weight:700;color:var(--navy)">단위: 원 / VAT 포함</span></div></div>`;
   h+=`<div class="sum2"><div><small>이용 건수</small><b>${rows.length}건</b></div><div><small>이용 인원</small><b>${fmt(sum(rows,'pax'))}명</b></div><div><small>이용금액 합계</small><b>${fmt(sum(rows,'amount'))}</b></div><div><small>본인부담 합계</small><b>${fmt(sum(rows,'self_pay'))}</b></div><div><small>외상액 합계</small><b style="color:#9A6B00">${fmt(sum(rows,'credit_amt'))}</b></div></div>`;
   if(noAmt)h+=`<div class="hint" style="color:var(--red);margin-bottom:4px">※ 금액 미입력 ${noAmt}건 포함 — 정산 전 금액 입력 필요</div>`;
   h+=`<h3>외상 귀속별 정산</h3><table class="tbl"><thead><tr><th class="c">외상 귀속(청구처)</th><th class="c">건수</th><th class="c">인원</th><th class="c">이용금액</th><th class="c">본인부담</th><th class="c">외상액(청구액)</th></tr></thead><tbody>`;
