@@ -6,6 +6,7 @@
 <title>크루즈 사업본부 일일매출</title>
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
 :root{
   --font:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
@@ -160,6 +161,34 @@ table{border-collapse:collapse;width:100%}
 .wfp .sign th{background:#EEF2F7;padding:3px}
 .wfp .sign td{height:40px}
 .wfp .endblk{break-inside:avoid;page-break-inside:avoid}
+/* PDF 다운로드(html2pdf) 전용 — 인쇄(@media print) 규칙을 화면용으로 복제 */
+.pdfmode{background:#fff;font-size:11.5px;max-width:none;color:#111}
+.pdfmode .noprint{display:none!important}
+.pdfmode .tblwrap{overflow:visible!important}
+.pdfmode table{break-inside:auto}
+.pdfmode.wfp .tbl th,.pdfmode.wfp .tbl td{padding:3px 5px;font-size:10px;border-color:#B9C4D3;white-space:normal;word-break:keep-all;line-height:1.35}
+.pdfmode.wfp .tbl th,.pdfmode.wfp .tbl tr.tot td{background:#EEF2F7!important}
+.pdfmode.wfp thead{display:table-header-group}
+.pdfmode.wfp tr{break-inside:avoid}
+.pdfmode.wfp .sum2 div{background:#F7F9FC!important}
+.pdfmode.wfp .sign{break-inside:avoid}
+.pdfmode .kpi{grid-template-columns:repeat(6,1fr);gap:6px}
+.pdfmode .two{grid-template-columns:1fr 1fr;gap:10px}
+.pdfmode .kpi div{padding:6px 8px;border:1px solid #D6DEE8;background:#F7F9FC!important}
+.pdfmode .kpi b{font-size:14.5px}
+.pdfmode .tbl th,.pdfmode .tbl td{padding:3px 6px;font-size:10.5px;border-color:#B9C4D3}
+.pdfmode .tbl th,.pdfmode .tbl tr.tot td,.pdfmode .tbl tr.sub td{background:#EEF2F7!important}
+.pdfmode .tbl tr.grand td{background:var(--navy)!important;color:#fff!important}
+.pdfmode .tag{border:1px solid #999;color:#111!important;background:#fff!important}
+.pdfmode h3{margin:10px 0 4px;font-size:12px;break-after:avoid}
+.pdfmode table,.pdfmode .memo,.pdfmode .wl{break-inside:avoid}
+.pdfmode .wfpage{break-inside:avoid}
+.pdfmode .wfpage.flow,.pdfmode .wfpage.flow table{break-inside:auto}
+.pdfmode .wfpage.flow thead{display:table-header-group}
+.pdfmode .tbl.wf{width:100%;table-layout:auto}
+.pdfmode .tbl.wf th,.pdfmode .tbl.wf td{font-size:inherit;padding:2px 4px;white-space:normal;word-break:keep-all;line-height:1.35}
+.pdfmode .pb{border:0;margin:0;height:0;break-before:page;page-break-before:always;display:block}
+.pdfmode.wfp table,.pdfmode .wfpage.flow,.pdfmode .wfpage.flow table{break-inside:auto!important}
 @media print{
   body.wfprinting section.tab:not(#tab-welfare){display:none!important}
   body.wfprinting section.tab#tab-report{display:none!important}
@@ -356,10 +385,10 @@ table{border-collapse:collapse;width:100%}
         <span class="hint" id="rState"></span>
       </div>
       <div class="row">
-        <button class="btn primary" id="rPrint">🖨 PDF 인쇄</button>
+        <button class="btn primary" id="rPrint">⬇ PDF 다운로드</button>
       </div>
     </div>
-    <div class="hint" style="margin-top:6px">인쇄 창에서 대상(프린터)을 <b>'PDF로 저장'</b>으로 선택하면 PDF 파일로 저장됩니다. A4 세로 1장 기준이며, 내용이 없는 참고 항목은 자동으로 빠집니다.</div>
+    <div class="hint" style="margin-top:6px">버튼을 누르면 A4 PDF 파일이 바로 다운로드됩니다. 종이로 인쇄할 때는 브라우저 인쇄(Ctrl+P)를 쓰세요. 내용이 없는 참고 항목은 자동으로 빠집니다.</div>
   </div>
   <div class="card" id="rptCard"><div id="rpt" class="rpt"></div></div>
 </section>
@@ -491,7 +520,7 @@ table{border-collapse:collapse;width:100%}
       <button class="btn" id="wfMonth">이번 달</button>
       <button class="btn" id="wfPrevMonth">지난 달</button>
       <span class="grow"></span>
-      <button class="btn primary" id="wfPdf">🖨 월간 현황 PDF</button>
+      <button class="btn primary" id="wfPdf">⬇ 월간 현황 PDF</button>
       <button class="btn" id="wfXlsx">청구용 대장 엑셀</button>
     </div>
     <div class="kpi" id="wfKpi"></div>
@@ -1366,7 +1395,14 @@ async function renderReport(force){const d=rDate.value||today();rDate.value=d;co
   el.innerHTML=h;$('#rState').textContent=`저장됨 (${fmtTs(row.updated_at)} ${row.updated_by||''})`;}
 rDate.onchange=()=>renderReport();$('#rPrev').onclick=()=>{rDate.value=addDays(rDate.value||today(),-1);renderReport();};$('#rNext').onclick=()=>{rDate.value=addDays(rDate.value||today(),1);renderReport();};
 $('#rToday').onclick=()=>{rDate.value=today();renderReport();};$('#rReload').onclick=()=>renderReport(true);
-$('#rPrint').onclick=()=>{if(!$('#rpt').innerHTML){toast('먼저 보고서를 불러오세요.',true);return;}const d=rDate.value;const old=document.title;document.title=`일일매출보고_${d.replace(/-/g,'')}`;window.print();setTimeout(()=>document.title=old,1000);};
+// HTML → A4 PDF 바로 다운로드 (인쇄 창 없이). cls: 추가 클래스(wfp 등)
+async function pdfSave(html,fname,cls){if(typeof html2pdf==='undefined'){toast('PDF 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도하세요.',true);return;}
+  const el=document.createElement('div');el.className='rpt pdfmode'+(cls?' '+cls:'');el.innerHTML=html;el.querySelectorAll('.noprint').forEach(x=>x.remove());
+  const first=el.firstElementChild;if(first&&first.classList.contains('pb'))first.remove();
+  toast('PDF 만드는 중…');
+  try{await html2pdf().set({margin:[11,11,12,11],filename:fname+'.pdf',image:{type:'jpeg',quality:0.96},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],before:'.pb',avoid:['tr','h3','.sign','.memo','.wl','.kpi','.sum2']}}).from(el).save();toast('PDF 다운로드 완료');}
+  catch(e){toast('PDF 생성 실패: '+e.message,true);}}
+$('#rPrint').onclick=()=>{if(!$('#rpt').innerHTML){toast('먼저 보고서를 불러오세요.',true);return;}pdfSave($('#rpt').innerHTML,`일일매출보고_${rDate.value.replace(/-/g,'')}`);};
 $('#kkApply').onclick=async()=>{if(!session){showLogin('login');return;}const res=$('#kkResult');res.style.color='';
   const pk=parseKakao($('#kkText').value,today());
   if(pk.errors.length){res.style.color='var(--red)';res.textContent='읽기 실패: '+pk.errors.join(' ');return;}
@@ -1732,11 +1768,7 @@ async function wfPdf(){const from=$('#wfFrom').value,to=$('#wfTo').value;if(!fro
   h+=`<tr class="tot"><td class="c" colspan="6">합계</td>${num(sum(rows,'pax'))}${num(sum(rows,'amount'))}${num(sum(rows,'self_pay'))}${num(sum(rows,'credit_amt'))}<td class="c">-</td></tr></tbody></table>`;
   h+=`<div class="endblk"><div class="sign"><table><tr><th>담당</th><th>팀장</th><th>재무(합의)</th><th>본부장</th></tr><tr><td></td><td></td><td></td><td></td></tr></table></div>`;
   h+=`<div class="rf"><span>가평크루즈 크루즈 사업본부 · 일일매출 시스템</span><span>출력 ${fmtTs(new Date().toISOString())}</span></div></div>`;
-  const box=$('#wfPrint');box.innerHTML=h;
-  const old=document.title;document.title=sameMonth?`${f[0]}년${f[1]}월_임직원할인현황`:`임직원할인현황_${from.replace(/-/g,'')}-${to.replace(/-/g,'')}`;
-  document.body.classList.add('wfprinting');
-  const done=()=>{document.body.classList.remove('wfprinting');document.title=old;box.innerHTML='';window.removeEventListener('afterprint',done);};
-  window.addEventListener('afterprint',done);setTimeout(()=>window.print(),50);}
+  pdfSave(h,sameMonth?`${f[0]}년${f[1]}월_임직원할인현황`:`임직원할인현황_${from.replace(/-/g,'')}-${to.replace(/-/g,'')}`,'wfp');}
 $('#wfPdf').onclick=wfPdf;
 $('#wfPrevMonth').onclick=()=>{const t=today();const y=+t.slice(0,4),m=+t.slice(5,7);const py=m===1?y-1:y,pm=m===1?12:m-1;const z=n=>String(n).padStart(2,'0');$('#wfFrom').value=`${py}-${z(pm)}-01`;$('#wfTo').value=`${py}-${z(pm)}-${z(new Date(py,pm,0).getDate())}`;wfLoad();};
 
