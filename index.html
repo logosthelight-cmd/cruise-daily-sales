@@ -1791,7 +1791,7 @@ async function renderBookingMonth(force){const ym=bMonth.value||today().slice(0,
 $('#bPrev').onclick=()=>{bDate.value=addDays(bDate.value||today(),-7);renderBooking();};$('#bNext').onclick=()=>{bDate.value=addDays(bDate.value||today(),7);renderBooking();};$('#bThis').onclick=()=>{bDate.value=today();renderBooking();};
 bDate.onchange=()=>renderBooking();$('#bReload').onclick=()=>renderBooking(true);$('#bSave').onclick=()=>saveBooking(false);
 $('#bBkMake').onclick=async()=>{const box=$('#bBkBox');if(!box.hidden){box.hidden=true;return;}
-  try{const j=await api('갱신키발급',{});const src=new URL('bizmeka-sync.js',location.href).href.split('?')[0];
+  try{const j=await api('갱신키발급',{});const src=/^https?:/.test(location.href)&&!/github\.io/.test(location.host)?new URL('bizmeka-sync.js',location.href).href.split('?')[0]:'https://logosthelight-cmd.github.io/cruise-daily-sales/bizmeka-sync.js'; // file:// 로 연 경우에도 GitHub 주소 사용
     const code=`javascript:(function(){window.__DS_BK_KEY='${j.key}';var s=document.createElement('script');s.charset='utf-8';s.src='${src}?v='+Date.now();document.body.appendChild(s);})();`;
     const a=$('#bBkLink');a.setAttribute('href',code);$('#bBkExp').textContent=`키 유효기간 ~ ${j.exp}`;box.hidden=false;}
   catch(e){toast(e.message,true);}};
