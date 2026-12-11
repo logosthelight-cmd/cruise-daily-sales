@@ -188,6 +188,8 @@ table{border-collapse:collapse;width:100%}
 .pdfmode .tbl.wf{width:100%;table-layout:auto}
 .pdfmode .tbl.wf th,.pdfmode .tbl.wf td{font-size:inherit;padding:2px 4px;white-space:normal;word-break:keep-all;line-height:1.35}
 .pdfmode .pb{border:0;margin:0;height:0;break-before:page;page-break-before:always;display:block}
+/* html2pdf 캡처 상자를 왼쪽에 고정 — 가운데 정렬(margin:auto)이면 스크롤바 폭만큼 캡처가 어긋나 오른쪽이 잘림 */
+.html2pdf__container{left:0!important;right:auto!important;margin:0!important}
 .pdfmode.wfp table,.pdfmode .wfpage.flow,.pdfmode .wfpage.flow table{break-inside:auto!important}
 @media print{
   body.wfprinting section.tab:not(#tab-welfare){display:none!important}
