@@ -1400,8 +1400,16 @@ async function pdfSave(html,fname,cls){if(typeof html2pdf==='undefined'){toast('
   const el=document.createElement('div');el.className='rpt pdfmode'+(cls?' '+cls:'');el.innerHTML=html;el.querySelectorAll('.noprint').forEach(x=>x.remove());
   const first=el.firstElementChild;if(first&&first.classList.contains('pb'))first.remove();
   toast('PDF 만드는 중…');
-  try{await html2pdf().set({margin:[11,11,12,11],filename:fname+'.pdf',image:{type:'jpeg',quality:0.96},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],before:'.pb',avoid:['tr','h3','.sign','.memo','.wl','.kpi','.sum2']}}).from(el).save();toast('PDF 다운로드 완료');}
-  catch(e){toast('PDF 생성 실패: '+e.message,true);}}
+  // ① A4 본문 폭(188mm)에서 미리 배치해 보고, 넘치면 글자를 6%씩 줄여 폭에 맞춤 (오른쪽 잘림 방지)
+  const host=document.createElement('div');host.style.cssText='position:absolute;left:-10000px;top:0;width:188mm;background:#fff';host.appendChild(el);document.body.appendChild(host);
+  try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;}catch(e){}
+  for(let k=0;k<12&&el.scrollWidth>host.clientWidth+1;k++){const ns=[el,...el.querySelectorAll('*')];const sz=ns.map(n=>parseFloat(getComputedStyle(n).fontSize)||0);ns.forEach((n,i)=>{if(sz[i])n.style.fontSize=(sz[i]*0.94).toFixed(2)+'px';});}
+  host.remove();
+  // ② 화면이 스크롤된 상태면 캡처 위치가 어긋나므로 맨 위로 올린 뒤 생성하고 원위치
+  const sx=window.scrollX,sy=window.scrollY;window.scrollTo(0,0);
+  try{await html2pdf().set({margin:[11,11,12,11],filename:fname+'.pdf',image:{type:'jpeg',quality:0.96},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],before:'.pb',avoid:['tr','h3','.sign','.memo','.wl','.kpi','.sum2']}}).from(el).save();toast('PDF 다운로드 완료');}
+  catch(e){toast('PDF 생성 실패: '+e.message,true);}
+  finally{window.scrollTo(sx,sy);}}
 $('#rPrint').onclick=()=>{if(!$('#rpt').innerHTML){toast('먼저 보고서를 불러오세요.',true);return;}pdfSave($('#rpt').innerHTML,`일일매출보고_${rDate.value.replace(/-/g,'')}`);};
 $('#kkApply').onclick=async()=>{if(!session){showLogin('login');return;}const res=$('#kkResult');res.style.color='';
   const pk=parseKakao($('#kkText').value,today());
