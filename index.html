@@ -56,6 +56,7 @@ textarea{width:100%;resize:vertical;min-height:70px}
 .btn.primary:hover{background:var(--navy-deep)}
 .btn.danger{color:var(--red)}
 .btn.sm{padding:4px 11px;font-size:12px}
+.btn.fbtn.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .btn:disabled{opacity:.5;cursor:default}
 .hint{font-size:12px;color:var(--steel)}
 /* tables */
@@ -530,6 +531,10 @@ table{border-collapse:collapse;width:100%}
   </div>
   <div class="card">
     <div class="row between"><h3 style="margin:0">내역 <span class="hint" id="wfCount"></span></h3>
+      <div class="row" id="wfFilt" style="gap:6px;flex-wrap:wrap">
+        <span class="hint">이용구분</span><button class="btn sm fbtn on" data-ft="">전체</button><button class="btn sm fbtn" data-ft="크루즈 승선">크루즈 탑승</button><button class="btn sm fbtn" data-ft="MD">MD</button><button class="btn sm fbtn" data-ft="선내매점">선내매점</button>
+        <span class="hint" style="margin-left:10px">외상 귀속</span><button class="btn sm fbtn on" data-fo="">전체</button><button class="btn sm fbtn" data-fo="재단">재단</button><button class="btn sm fbtn" data-fo="수련원">수련원</button>
+      </div>
       <div class="row" id="wfBulk" hidden><button class="btn sm" id="wfBulkDone">선택 건 청구완료</button><button class="btn sm" id="wfBulkReopen">선택 건 접수로 복원</button></div></div>
     <div style="margin-top:8px"><table class="tbl" id="wfTbl"><colgroup><col style="width:2%"><col style="width:7%"><col style="width:4.5%"><col style="width:4%"><col style="width:10%"><col style="width:5.5%"><col style="width:5%"><col style="width:7.5%"><col style="width:9.5%"><col style="width:3.5%"><col style="width:6.5%"><col style="width:6%"><col style="width:6%"><col style="width:4%"><col style="width:5.5%"><col style="width:3.5%"><col style="width:3.5%"><col style="width:6.5%"></colgroup><thead><tr>
       <th><input type="checkbox" id="wfAll" title="전체 선택"></th><th>접수번호</th><th>일자</th><th>항차</th><th>소속기관</th><th>성명</th><th>관계</th><th>이용구분</th><th>외상 귀속</th><th>인원</th><th>이용금액</th><th>본인부담</th><th>외상액</th><th>비고</th><th>상태</th><th>입력자</th><th>저장</th><th>처리</th>
@@ -1670,12 +1675,16 @@ function wfKpi(rows){const live=rows.filter(r=>r.status!=='취소');const sum=(k
   const noAmt=live.filter(r=>r.amount==null).length;
   $('#wfKpi').innerHTML=`<div><small>건수(취소 제외)</small><b>${live.length}</b></div><div><small>이용금액 합계</small><b class="num">${fmt(sum('amount'))}</b></div><div><small>본인부담 합계</small><b class="num">${fmt(sum('self_pay'))}</b></div>
    ${wfCreditOrgs(live).map(o=>`<div><small>외상 · ${esc(o)}</small><b class="num sand">${fmt(sum('credit_amt',r=>r.credit_org===o))}</b></div>`).join('')}${sum('credit_amt',r=>!r.credit_org)?`<div><small>외상 · 귀속 미정</small><b class="num" style="color:var(--red)">${fmt(sum('credit_amt',r=>!r.credit_org))}</b></div>`:''}<div><small>금액 미입력</small><b style="${noAmt?'color:var(--red)':''}">${noAmt}건</b></div>`;}
-function wfFoot(){const f=$('#wfFoot');const rs=wfRows.filter(r=>r.status!=='취소');if(!wfRows.length){f.innerHTML='';return;}
-  const S=k=>rs.reduce((a,r)=>a+(+r[k]||0),0);const n=v=>`<td class="num" style="font-weight:700">${fmt(v)}</td>`;const cx=wfRows.length-rs.length;
+function wfFoot(){const f=$('#wfFoot');const all=wfRows.filter(wfMatch);const rs=all.filter(r=>r.status!=='취소');if(!all.length){f.innerHTML='';return;}
+  const S=k=>rs.reduce((a,r)=>a+(+r[k]||0),0);const n=v=>`<td class="num" style="font-weight:700">${fmt(v)}</td>`;const cx=all.length-rs.length;
   f.innerHTML=`<tr class="tot" style="background:#EEF2F7"><td class="c" colspan="9" style="font-weight:700;white-space:normal">합계 · 이용 ${fmt(rs.length)}건 · 이용객 ${fmt(S('pax'))}명${cx?` <span class="hint" style="font-weight:500">(취소 ${cx}건 제외)</span>`:''}</td>${n(S('pax'))}${n(S('amount'))}${n(S('self_pay'))}${n(S('credit_amt'))}<td colspan="5"></td></tr>`;}
-function wfRender(){const tb=$('#wfBody');wfFoot();wfKpi(wfRows);$('#wfCount').textContent=wfRows.length?`${wfRows.length}건`:'';$('#wfBulk').hidden=!canEdit();$('#wfAll').checked=false;
-  if(!wfRows.length){tb.innerHTML='<tr><td colspan="18" class="c hint">조회된 내역이 없습니다.</td></tr>';return;}
-  tb.innerHTML=wfRows.map(r=>{const lock=!(canEdit()||(r.use_date===today()&&r.status!=='청구완료'));const dis=lock?' disabled':'';const st={'접수':'warn','금액확정':'ok','청구완료':'','취소':'err'}[r.status]||'';
+// 내역표 필터(이용구분·외상 귀속) — 표에만 적용, 상단 합계(KPI)는 조회 기간 전체 기준
+const wfFilter={ut:'',org:''};
+const wfMatch=r=>(!wfFilter.ut||r.use_type===wfFilter.ut)&&(!wfFilter.org||(r.credit_org||'').includes(wfFilter.org));
+$$('#wfFilt .fbtn').forEach(b=>b.onclick=()=>{const k=b.dataset.ft!==undefined?'ft':'fo';wfFilter[k==='ft'?'ut':'org']=b.dataset[k];$$(`#wfFilt [data-${k}]`).forEach(x=>x.classList.toggle('on',x===b));wfRender();});
+function wfRender(){const tb=$('#wfBody');wfFoot();wfKpi(wfRows);const rows=wfRows.filter(wfMatch);const filt=wfFilter.ut||wfFilter.org;$('#wfCount').textContent=wfRows.length?(filt?`${rows.length}건 (전체 ${wfRows.length}건)`:`${wfRows.length}건`):'';$('#wfBulk').hidden=!canEdit();$('#wfAll').checked=false;
+  if(!rows.length){tb.innerHTML=`<tr><td colspan="18" class="c hint">${wfRows.length?'필터 조건에 맞는 내역이 없습니다.':'조회된 내역이 없습니다.'}</td></tr>`;return;}
+  tb.innerHTML=rows.map(r=>{const lock=!(canEdit()||(r.use_date===today()&&r.status!=='청구완료'));const dis=lock?' disabled':'';const st={'접수':'warn','금액확정':'ok','청구완료':'','취소':'err'}[r.status]||'';
     return `<tr data-id="${r.id}" class="${r.status==='취소'?'wf-cancel':''}">
      <td class="c"><input type="checkbox" class="wfChk" data-id="${r.id}"></td><td class="c num">${esc(r.receipt_no||'')}</td><td class="c" title="${esc(r.use_date)}">${esc(r.use_date.slice(5))}<div class="hint" style="font-size:10.5px">${esc(r.submitted_at?fmtTs(r.submitted_at).slice(-5):'')}</div></td><td class="c"><select data-k="voyage"${dis}><option value=""${r.voyage?'':' selected'}>-</option>${[1,2,3,4,5].map(v=>`<option value="${v}"${v===r.voyage?' selected':''}>${v}</option>`).join('')}</select></td>
      <td class="l" style="white-space:normal;min-width:120px">${canEdit()?`<input type="text" data-k="org_name" value="${esc(r.org_name)}" maxlength="60" style="width:150px;text-align:left" title="명함상 소속기관 (수정 권한)">`:esc(r.org_name)}</td><td class="c">${canEdit()?`<input type="text" data-k="staff_name" value="${esc(r.staff_name)}" maxlength="30" style="width:80px;text-align:center" title="명함상 성명 (수정 권한)">`:esc(r.staff_name)}</td>
