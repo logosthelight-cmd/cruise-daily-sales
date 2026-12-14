@@ -100,12 +100,12 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
       </div>
     </div>
 
-    <div class="f" id="voyWrap" hidden><span>5. 항차 <em>*</em></span>
+    <div class="f" id="voyWrap" hidden><span><span id="voyTitle">5. 항차</span> <em>*</em></span>
       <div class="seg five" id="voy"><input type="radio" name="voy" id="v1" value="1"><label for="v1">1항차</label><input type="radio" name="voy" id="v2" value="2"><label for="v2">2항차</label><input type="radio" name="voy" id="v3" value="3"><label for="v3">3항차</label><input type="radio" name="voy" id="v4" value="4"><label for="v4">4항차</label><input type="radio" name="voy" id="v5" value="5"><label for="v5">5항차</label><input type="radio" name="voy" id="v0" value="0"><label for="v0" class="sunrise">🌅 해돋이크루즈 (1/1)</label><input type="radio" name="voy" id="vC" value="C"><label for="vC" class="sunrise">☕ 커피 오마카세 특별운항 (1/1)</label></div>
       <div class="seg" id="cofWrap" hidden style="grid-template-columns:1fr 1fr;margin-top:8px"><input type="radio" name="cof" id="c11" value="11"><label for="c11">1항차<br><small style="font-weight:500">13:30 - 14:50</small></label><input type="radio" name="cof" id="c12" value="12"><label for="c12">2항차<br><small style="font-weight:500">15:50 - 17:10</small></label></div>
     </div>
 
-    <div class="f" id="telWrap" hidden><span>연락처 <em>*</em> <small style="font-weight:500;color:var(--steel)">(해돋이크루즈 안내용 · '-' 없이 숫자 11자리)</small></span>
+    <div class="f" id="telWrap" hidden><span>연락처 <em>*</em> <small style="font-weight:500;color:var(--steel)">(특별운항 안내용 · '-' 없이 숫자 11자리)</small></span>
       <input type="tel" id="tel" inputmode="numeric" maxlength="13" placeholder="예) 01012345678" autocomplete="tel">
       <div class="hint" id="telHint">숫자 11자리를 입력하면 등록 버튼이 활성화됩니다.</div>
     </div>
@@ -119,6 +119,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
     <div class="hp" aria-hidden="true"><label>website<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
     <div class="err" id="err"></div>
     <button class="btn" type="submit" id="btnSubmit">등록하기</button>
+    <button class="btn ghost" type="button" id="btnBack" hidden>← 이전 (항차 다시 선택)</button>
     <div class="hint" style="text-align:center">이용금액은 매표소에서 매표·POS 기록 기준으로 기록합니다.</div>
   </form>
 
@@ -157,12 +158,14 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   function val(n){var r=document.querySelector('input[name="'+n+'"]:checked');return r?r.value:'';}
   var paxWrap=$('#paxWrap'),paxEl=$('#pax');
   function isCruise(){return val('use')==='크루즈 승선';}
-  function isSunrise(){return isCruise()&&val('voy')==='0';}
+  function isSunrise(){return isCruise()&&(val('voy')==='0'||val('voy')==='C');} // 특별운항(해돋이·커피 오마카세): 연락처 필수
+  function isSpecial(){return isSunrise();}
   function isCoffee(){return isCruise()&&val('voy')==='C';}
   function voyNum(){if(!isCruise()||val('voy')==='')return null;if(val('voy')==='C')return val('cof')?Number(val('cof')):null;return Number(val('voy'));}
   function telVal(){return $('#tel').value.replace(/\D/g,'');}
-  function syncBtn(){$('#cofWrap').hidden=!isCoffee();var need=isSunrise(),ok=telVal().length===11;$('#telWrap').hidden=!need;btn.disabled=need&&!ok;$('#telHint').style.color=need&&!ok?'':'var(--steel)';$('#telHint').textContent=ok?'입력 완료 ('+telVal().length+'/11)':'숫자 11자리를 입력하면 등록 버튼이 활성화됩니다. ('+telVal().length+'/11)';}
+  function syncBtn(){$('#cofWrap').hidden=!isCoffee();var sp=isSpecial(),cur=val('voy');document.querySelectorAll('#voy label').forEach(function(l){var i=document.getElementById(l.htmlFor);l.style.display=(sp&&i.value!==cur)?'none':'';});$('#voyTitle').textContent=sp?'5. 특별운항':'5. 항차';$('#btnBack').hidden=!sp;var need=isSunrise(),ok=telVal().length===11;$('#telWrap').hidden=!need;btn.disabled=need&&!ok;$('#telHint').style.color=need&&!ok?'':'var(--steel)';$('#telHint').textContent=ok?'입력 완료 ('+telVal().length+'/11)':'숫자 11자리를 입력하면 등록 버튼이 활성화됩니다. ('+telVal().length+'/11)';}
   function syncPax(){paxWrap.hidden=!isCruise();$('#voyWrap').hidden=!isCruise();syncBtn();}
+  $('#btnBack').onclick=function(){document.querySelectorAll('#voy input,#cofWrap input').forEach(function(r){r.checked=false;});$('#tel').value='';err.textContent='';syncPax();$('#voyWrap').scrollIntoView({behavior:'smooth',block:'start'});};
   $('#tel').addEventListener('input',function(){var v=telVal().slice(0,11);if(this.value!==v)this.value=v;syncBtn();});
   document.querySelectorAll('#voy input').forEach(function(r){r.addEventListener('change',syncBtn);});
   document.querySelectorAll('#use input').forEach(function(r){r.addEventListener('change',syncPax);});syncPax();
