@@ -447,7 +447,7 @@ table{border-collapse:collapse;width:100%}
         <label class="f">기준일 (해당 주 월~일)<input type="date" id="bDate"></label>
         <button class="btn sm" id="bPrev">◀ 전주</button><button class="btn sm" id="bThis">이번 주</button><button class="btn sm" id="bNext">차주 ▶</button>
       </div>
-      <div class="row"><button class="btn" id="bBkMake">비즈메카 갱신 버튼</button><button class="btn" id="bReload">새로고침</button><button class="btn" id="bXlsx">⬇ 엑셀 다운로드</button><button class="btn primary" id="bSave">예약현황 저장</button></div>
+      <div class="row"><button class="btn" id="bBkMake">비즈메카 갱신 버튼</button><button class="btn" id="bReload">새로고침</button><button class="btn" id="bXlsx">⬇ 엑셀 다운로드</button><button class="btn" id="bForm">⬇ 예약 현황 양식</button><button class="btn primary" id="bSave">예약현황 저장</button></div>
     </div>
     <div id="bBkBox" class="card" hidden style="margin:12px 0 0;background:var(--surface)">
       <b>비즈메카 갱신 버튼 (즐겨찾기)</b>
@@ -1891,6 +1891,60 @@ $('#bXlsx').onclick=async()=>{if(typeof ExcelJS==='undefined'){toast('엑셀 모
     `주차 = 월~일(그 달 날짜만 집계) · 각 주 예약은 그 주 전주 일요일 기준 · 예약 입력 ${weeks.filter(w=>bookingByWeek[w]).length}/${weeks.length}주 · 일일 입력 ${cols.reduce((t,c)=>t+c.ds.filter(d=>cache[d]).length,0)}/${dim}일 · 출력 ${fmtTs(new Date().toISOString())}`,
     cols,'월 합계',bkOf,c=>cols.map(col=>{const b=bookingByWeek[col.w];return b&&b.notes&&b.notes[c]?`${col.label}: ${b.notes[c]}`:'';}).filter(Boolean).join('\n'));
   await download(wb,`예약탑승현황_${mon.replace(/-/g,'').slice(2)}주_${ym.replace('-','')}월.xlsx`);};
+/* 예약 현황 양식 (v2.13): 기준일 S(선택한 주의 일요일) 스냅샷 vs 전주 P=S-7 스냅샷 → 양식 엑셀 */
+const fmtMD=d=>`${+d.slice(5,7)}/${+d.slice(8,10)}`;
+function weekNoLabel(mon){ // "12월 3주차\n12/14~12/20" — 1일이 속한 주를 1주차로
+  const ym=mon.slice(0,7);const first=ym+'-01';const m0=mondayOf(first);const n=Math.round((Date.parse(mon)-Date.parse(m0))/86400000/7)+1;
+  return `${+ym.slice(5,7)}월 ${n}주차\n${fmtMD(mon)}~${fmtMD(addDays(mon,6))}`;}
+function formWeeks(S){ // 기준 주 + 같은 달의 남은 주(월요일 기준). 남은 주가 없으면 다음 달 주들
+  const w0=addDays(S,-6);const ym=w0.slice(0,7);let fut=[];for(let m=addDays(w0,7);m.slice(0,7)===ym;m=addDays(m,7))fut.push(m);
+  if(!fut.length){const nm=shiftMonth(ym,1);for(let m=mondayOf(nm+'-01');;m=addDays(m,7)){if(m.slice(0,7)!==nm&&m>nm+'-01')break;if(m>w0)fut.push(m);if(fut.length>6)break;}}
+  return {w0,fut};}
+function snapPick(rows,basis,week){ // basis 이하 가장 최근 as_of 의 행(없으면 null)
+  const c=rows.filter(r=>r.week_start===week&&r.as_of<=basis).sort((a,b)=>a.as_of<b.as_of?1:-1);return c[0]||null;}
+function snapDiffNote(p,sn){ // 전주 스냅샷 p → 이번 스냅샷 sn 의 일정 변동 설명
+  if(!sn)return '';const pi=(p&&p.items)||[],si=sn.items||[];const by=o=>{const m={};o.forEach(it=>m[it.id]=it);return m;};const P=by(pi),Sm=by(si);const L=[];
+  const tot=it=>(it.segs||[]).reduce((t,g)=>t+g.n,0);const desc=it=>`${fmtMD(it.date)} ${it.voyage?it.voyage+'항차 ':''}${(it.segs||[]).map(g=>`${g.name} ${g.n}명`).join('/')}`;
+  if(p&&!pi.length&&si.length)return '전주 시점 상세 없음(양식 입력값) — 현재 일정: '+si.map(desc).join(', ');
+  si.forEach(it=>{if(!P[it.id])L.push(`+${tot(it)}: ${desc(it)} 신규(${it.reg?it.reg.slice(5,10).replace('-','/')+' 등록':'등록일 없음'})`);else if(tot(P[it.id])!==tot(it))L.push(`${tot(it)-tot(P[it.id])>0?'+':''}${tot(it)-tot(P[it.id])}: ${desc(it)} 변경(이전 ${tot(P[it.id])}명${it.upd?', '+it.upd.slice(5,10).replace('-','/')+' 수정':''})`);});
+  pi.forEach(it=>{if(!Sm[it.id])L.push(`−${tot(it)}: ${desc(it)} 삭제`);});
+  return L.join('\n');}
+async function bkForm(){if(typeof ExcelJS==='undefined'){toast('엑셀 모듈을 불러오지 못했습니다.',true);return;}
+  const mon=mondayOf(bDate.value||today());const S=addDays(mon,6),P=addDays(S,-7);const {w0,fut}=formWeeks(S);const all=[w0,...fut];
+  let snaps=[];try{snaps=(await api('예약스냅샷조회',{from:addDays(P,-13),to:S})).rows||[];await loadRange(w0,S);}catch(e){toast(e.message,true);return;}
+  const sP=w=>snapPick(snaps,P,w),sS=w=>snapPick(snaps,S,w);
+  const val=(sn,c)=>sn?Number(sn[c]||0):null;
+  // 실제 탑승(기준 주)
+  const act={online:0,offline:0,grp:0};let nIn=0;for(let d=w0;d<=S;d=addDays(d,1)){const a=bkActual(cache[d]);if(a){nIn++;act.online+=a.online;act.offline+=a.offline;act.grp+=a.group;}}
+  const wb=new ExcelJS.Workbook();wb.creator='가평크루즈 일일매출 앱';const ws=wb.addWorksheet('예약 현황',{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0}});
+  ws.columns=[{width:14},{width:11},{width:12},{width:13},{width:9},{width:60}];
+  const thin={style:'thin',color:{argb:'FF000000'}};const B={top:thin,left:thin,bottom:thin,right:thin};const F=(o)=>({name:'맑은 고딕',size:10,...o});
+  ws.getCell('A1').value=`예약 현황 — ${S.replace(/-/g,'.')}(일) 기준`;ws.getCell('A1').font=F({bold:true,size:13});
+  ws.getCell('A2').value=`전주 시점 = ${P} 스냅샷 · 이번 시점 = ${S} 스냅샷(비즈메카 조회 시점 전체 예약) · 증감 = 이번 − 전주 · 출력 ${fmtTs(new Date().toISOString())}`;ws.getCell('A2').font=F({size:9,color:{argb:'FF666666'}});
+  let r=4;const hdr=(c,d)=>{[['구분',''],['',''],[c,''],[d,''],['증감',''],['비고','']].forEach(([v],i)=>{const cell=ws.getCell(r,i+1);cell.value=v||null;cell.font=F({bold:true});cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};cell.border=B;});ws.getRow(r).height=30;r++;};
+  const block=(label,rowsDef,notes)=>{ // rowsDef: [[항목, C값, D값]] ×3, 합계 자동
+    const r0=r;rowsDef.forEach(([lab,c,d],i)=>{const row=ws.getRow(r);row.getCell(1).value=i===0?label:null;row.getCell(2).value=lab;row.getCell(3).value=c==null?'-':c;row.getCell(4).value=d==null?'-':d;
+      row.getCell(5).value={formula:`IF(OR(C${r}="-",D${r}="-"),"-",D${r}-C${r})`};row.getCell(6).value=notes[i]||'';
+      for(let k=1;k<=6;k++){const cell=row.getCell(k);cell.font=F({});cell.border=B;cell.alignment={vertical:'middle',horizontal:k===1?'center':k===2?'left':k===6?'left':'right',wrapText:k===6||k===1};if(k>=3&&k<=5)cell.numFmt='#,##0;-#,##0;0';}
+      const n=(notes[i]||'').split('\n').length;row.height=Math.max(18,Math.min(90,n*15));r++;});
+    const row=ws.getRow(r);row.getCell(2).value='합계';row.getCell(3).value={formula:`SUM(C${r0}:C${r-1})`};row.getCell(4).value={formula:`SUM(D${r0}:D${r-1})`};row.getCell(5).value={formula:`D${r}-C${r}`};row.getCell(6).value=notes[3]||'';
+    for(let k=1;k<=6;k++){const cell=row.getCell(k);cell.font=F({bold:true});cell.border=B;cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFDDEBF7'}};cell.alignment={vertical:'middle',horizontal:k<=2?'left':k===6?'left':'right',wrapText:k===6};if(k>=3&&k<=5)cell.numFmt='#,##0;-#,##0;0';}
+    ws.mergeCells(r0,1,r,1);ws.getCell(r0,1).alignment={horizontal:'center',vertical:'middle',wrapText:true};r+=2;};
+  const C=['online','offline','grp'],CL=['온라인','오프라인','단체'];
+  // ① 기준 주: 전주 시점 예약 vs 실제 탑승
+  hdr(`${fmtMD(P)} 시점\n예약`,`실제 탑승`);
+  const p0=sP(w0);const s0=sS(w0);
+  block(weekNoLabel(w0),C.map((c,i)=>[CL[i],val(p0,c),nIn?act[c]:null]),[`일일매출 앱 입력 ${nIn}/7일 (온라인 = 항차 온라인 합)`,'성인+할인+무료 − 단체','참고 항목 「단체」 인원',p0?`예약: ${fmtMD(p0.as_of)} 시점 스냅샷(${p0.source||''})`:'전주 시점 스냅샷 없음']);
+  // ② 이후 누적
+  hdr(`${fmtMD(P)} 시점\n예약`,`${fmtMD(S)} 시점\n예약(누적)`);
+  const sumF=(pick,c)=>{let t=null;fut.forEach(w=>{const v=val(pick(w),c);if(v!=null)t=(t||0)+v;});return t;};
+  block(`${fmtMD(addDays(w0,7))} 이후\n이용 예약`,C.map((c,i)=>[CL[i],sumF(sP,c),sumF(sS,c)]),['','','',`${fut.map(w=>weekNoLabel(w).split('\n')[0]).join('·')} 합계 · 누적 = ${fmtMD(S)} 시점 비즈메카 전체 예약(신규·변경·삭제 반영)`]);
+  // ③ 주차별
+  fut.forEach(w=>{hdr(`${fmtMD(P)} 시점\n예약`,`${fmtMD(S)} 시점\n예약(누적)`);const p=sP(w),sn=sS(w);const note=snapDiffNote(p,sn);
+    const bySeg=(sn,cat)=>sn&&sn.items?sn.items.flatMap(it=>(it.segs||[]).filter(g=>g.cat===cat).map(g=>`${fmtMD(it.date)} ${it.voyage?it.voyage+'항차 ':''}${g.name} ${g.n}`)).join(', '):'';
+    block(weekNoLabel(w),C.map((c,i)=>[CL[i],val(p,c),val(sn,c)]),[bySeg(sn,'online'),bySeg(sn,'offline'),bySeg(sn,'group'),note||(sn?`${fmtMD(sn.as_of)} 시점 스냅샷 · 변동 없음`:'이번 시점 스냅샷 없음 — 비즈메카 갱신 버튼 실행 필요')]);});
+  await download(wb,`예약_현황_${S.slice(2).replace(/-/g,'.')}.xlsx`);}
+$('#bForm').onclick=()=>bkForm().catch(e=>toast(e.message,true));
 $('#bPrev').onclick=()=>{bDate.value=addDays(bDate.value||today(),-7);renderBooking();};$('#bNext').onclick=()=>{bDate.value=addDays(bDate.value||today(),7);renderBooking();};$('#bThis').onclick=()=>{bDate.value=today();renderBooking();};
 bDate.onchange=()=>renderBooking();$('#bReload').onclick=()=>renderBooking(true);$('#bSave').onclick=()=>saveBooking(false);
 $('#bBkMake').onclick=async()=>{const box=$('#bBkBox');if(!box.hidden){box.hidden=true;return;}
