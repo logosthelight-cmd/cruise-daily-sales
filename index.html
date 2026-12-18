@@ -231,6 +231,7 @@ table{border-collapse:collapse;width:100%}
   .rpt .pb{border:0;margin:0;height:0;break-before:page;page-break-before:always}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+.tfbox{margin-top:4px;display:flex;align-items:center;gap:6px;justify-content:flex-end}.tfbox input{width:110px}.tfbox .hint{white-space:nowrap}
 </style>
 </head>
 <body class="light">
@@ -312,8 +313,9 @@ table{border-collapse:collapse;width:100%}
     <table class="tbl" style="max-width:820px">
       <tr><th class="l" style="width:150px">효정1호 매출</th><td><input type="number" id="fHyo" min="0" step="1"></td>
           <th class="l" style="width:150px">포스상 인원 (선택)</th><td><input type="number" id="fPosPax" min="0" step="1" placeholder="비우면 미기재"></td></tr>
-      <tr><th class="l">선내 편의점 매출</th><td><input type="number" id="fCvs" min="0" step="1"></td>
-          <th class="l">굿즈샵 매출</th><td><input type="number" id="fGoods" min="0" step="1"></td></tr>
+      <tr><th class="l">선내 편의점 매출</th><td><input type="number" id="fCvs" min="0" step="1"><div class="tfbox"><span class="hint">└ 면세분</span> <input type="number" id="fCvsTf" min="0" step="1" placeholder="0" title="하이포스 매출현황관리 → POS별 → 면세매출액 (없으면 비움)"></div></td>
+          <th class="l">굿즈샵 매출</th><td><input type="number" id="fGoods" min="0" step="1"><div class="tfbox"><span class="hint">└ 면세분</span> <input type="number" id="fGoodsTf" min="0" step="1" placeholder="0" title="하이포스 매출현황관리 → POS별 → 면세매출액 (없으면 비움)"></div></td></tr>
+      <tr><td colspan="4" class="l hint" style="font-size:11.5px">면세분 = 하이포스 「매출현황관리 → POS별」의 <b>면세매출액</b> 그대로 입력 (매출액에 포함된 금액 · 없으면 비움). VAT별도 환산: (매출 − 면세) ÷ 1.1 + 면세</td></tr>
       <tr><th class="l">기타 매출액</th><td><input type="number" id="fEtc" min="0" step="1"></td>
           <th class="l">기타 비고</th><td><input type="text" id="fEtcNote" placeholder="예) 상품권 판매, 촬영 협조" style="width:100%"></td></tr>
       <tr><th class="l">일 메모</th><td colspan="3"><input type="text" id="fMemo" placeholder="자유 메모" style="width:100%"></td></tr>
@@ -700,7 +702,7 @@ function mondayOf(isoStr){const d=d2(isoStr);const k=(d.getDay()+6)%7;d.setDate(
 function weekLabel(monday){const d=d2(monday);return `${String(d.getMonth()+1).padStart(2,'0')}월${Math.ceil(d.getDate()/7)}주차`;}
 function weekFile(monday){const d=d2(monday);return `${String(d.getFullYear()).slice(2)}.${String(d.getMonth()+1).padStart(2,'0')}${Math.ceil(d.getDate()/7)}주차_주간매출.xlsx`;}
 function emptyRow(date){const r={sales_date:date};for(let v=1;v<=5;v++){PAX.forEach(k=>r[`v${v}_${k}`]=0);r[`v${v}_rev`]=0;r[`v${v}_status`]='운항';r[`v${v}_note`]=null;r[`v${v}_product`]=null;r[`v${v}_time`]=null;}
-  r.etc_rev=0;r.hyojeong_rev=0;r.cvs_rev=0;r.goods_rev=0;r.extra_pax=0;r.extra_pax_note=null;r.pos_pax=null;r.memo=null;r.noshow_rev=0;r.noshow_pax=0;r.etc_note=null;r.items=[];r.extra_voyages=[];return r;}
+  r.etc_rev=0;r.hyojeong_rev=0;r.cvs_rev=0;r.goods_rev=0;r.cvs_taxfree=0;r.goods_taxfree=0;r.extra_pax=0;r.extra_pax_note=null;r.pos_pax=null;r.memo=null;r.noshow_rev=0;r.noshow_pax=0;r.etc_note=null;r.items=[];r.extra_voyages=[];return r;}
 const KINDS=['단체','대관','야간운항','상품권'];const QTY_LABEL={단체:'명',대관:'명',야간운항:'명',상품권:'매'};
 function itemsByKind(rows){const o={};KINDS.forEach(k=>o[k]={n:0,amount:0,qty:0,names:[]});rows.forEach(r=>(r.items||[]).forEach(it=>{const b=o[it.kind];if(!b)return;b.n++;b.amount+=Number(it.amount||0);b.qty+=Number(it.qty||0);if(it.name)b.names.push(it.name);}));return o;}
 function daysInMonth(ym){const [y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate();}
@@ -855,12 +857,17 @@ function buildDaySheet(wb,row,opt){opt=opt||{};const L=layout(opt.extras||extras
   if(row.etc_note)notes.push(`[기타] ${row.etc_note}`);
   if(row.extra_pax)notes.push(`*항차 외 인원 ${row.extra_pax}명${row.extra_pax_note?' ('+row.extra_pax_note+')':''}`);
   if(row.pos_pax!=null&&row.pos_pax!=='')notes.push(`포스상인원:${row.pos_pax}`);
+  notes.push(...taxfreeNotes(aggregate([row])));
   if(row.memo)notes.push(row.memo);
   if(row._missing)notes.push('※ 미입력일');
   notes.forEach(t=>setCell(ws,`${J}${jr++}`,t,{font:fnt(10),align:RIGHTV}));
   return ws;
 }
 const fmtNum=(n)=>Number(n||0).toLocaleString('ko-KR');
+// v2.14 면세 주석(엑셀) — 면세가 있을 때만 줄 반환
+function taxfreeNotes(a,prefix){if(!a.taxfree)return [];const p=prefix||'';
+  return [`${p}[면세] ${[a.cvsTf?'편의점 '+fmtNum(a.cvsTf)+'원':'',a.goodsTf?'굿즈샵 '+fmtNum(a.goodsTf)+'원':''].filter(Boolean).join(' · ')} (소매 매출에 포함, 하이포스 면세매출액)`,
+    `${p}매출 합계(VAT별도) ${fmtNum(a.totalNet)}원 = (매출 합계 ${fmtNum(a.total)} − 면세 ${fmtNum(a.taxfree)}) ÷ 1.1 + 면세`];}
 
 /* ---------- 주간/월간 공통 본문 (7~25행) ---------- */
 // 7~10 인원 · 11 합계(명) · 12 탑승률 · 13 크루즈 매출 · 14 노쇼 · 15~18 참고(단체/대관/야간운항/상품권) · 19 기타 · 20 효정1호 · 21 운항 합계
@@ -936,7 +943,9 @@ function buildWeekSheet(wb,monday,rowsByDate,opt){
     (r.extra_voyages||[]).forEach(e=>{const p=PAX.reduce((s,k)=>s+Number(e[k]||0),0);notes.push(`*${dd}일 [추가] ${e.name}${e.time?' '+e.time:''} ${p}명 ${e.rev?fmtNum(e.rev)+'원':''}${e.status!=='운항'?' '+e.status:''}${e.note?' ('+e.note+')':''}`.replace(/\s+/g,' ').trim());});
     (r.items||[]).forEach(it=>{if(it.kind!=='상품권')notes.push(`*${dd}일 [${it.kind}] ${it.name||''} ${it.qty?it.qty+'명':''} ${it.amount?fmtNum(it.amount)+'원':''}`.replace(/\s+/g,' ').trim());});
     if(r.etc_note)notes.push(`*${dd}일 [기타] ${r.etc_note}`);
-    if(r.extra_pax)notes.push(`*${dd}일 ${r.extra_pax_note||'항차 외 인원'} ${r.extra_pax}명`);});
+    if(r.extra_pax)notes.push(`*${dd}일 ${r.extra_pax_note||'항차 외 인원'} ${r.extra_pax}명`);
+    const ta=aggregate([r]);if(ta.taxfree)notes.push(`*${dd}일 [면세] ${[ta.cvsTf?'편의점 '+fmtNum(ta.cvsTf)+'원':'',ta.goodsTf?'굿즈샵 '+fmtNum(ta.goodsTf)+'원':''].filter(Boolean).join(' · ')}`);});
+  if(a.taxfree)notes.push(taxfreeNotes(a,'*주간 ')[1]);
   notes.forEach(t=>setCell(ws,`B${nr++}`,t,{font:fnt(11),align:RIGHTV}));
   return ws;
 }
@@ -947,12 +956,12 @@ let CUR_SCHED=null;
 function isRun(r,v){if((r[`v${v}_status`]||'운항')!=='운항')return false;const sc=CUR_SCHED||makeSched();if(sc(r.sales_date).includes(v))return true;
   return PAX.some(k=>Number(r[`v${v}_${k}`]||0)>0)||Number(r[`v${v}_rev`]||0)>0;}
 function aggregate(rows){ // rows: 배열
-  const a={pax:{},rev:[0,0,0,0,0],runs:[0,0,0,0,0],etc:0,hyo:0,cvs:0,goods:0,extra:0,pos:0,posN:0,noshow:0,noshowPax:0,days:rows.length,ex:{},exNames:[],exTimes:{}};
+  const a={pax:{},rev:[0,0,0,0,0],runs:[0,0,0,0,0],etc:0,hyo:0,cvs:0,goods:0,cvsTf:0,goodsTf:0,extra:0,pos:0,posN:0,noshow:0,noshowPax:0,days:rows.length,ex:{},exNames:[],exTimes:{}};
   PAX.forEach(k=>a.pax[k]=[0,0,0,0,0]);
   rows.forEach(r=>{for(let v=0;v<5;v++){PAX.forEach(k=>a.pax[k][v]+=Number(r[`v${v+1}_${k}`]||0));a.rev[v]+=Number(r[`v${v+1}_rev`]||0);if(isRun(r,v+1))a.runs[v]++;}
     (r.extra_voyages||[]).forEach(e=>{if(!e.name)return;if(!a.ex[e.name]){a.ex[e.name]={pax:{adult:0,disc:0,free:0,online:0},paxV:0,rev:0,runs:0};a.exNames.push(e.name);}
       const x=a.ex[e.name];PAX.forEach(k=>{x.pax[k]+=Number(e[k]||0);x.paxV+=Number(e[k]||0);});x.rev+=Number(e.rev||0);if(isRunEx(e))x.runs++;if(e.time&&!a.exTimes[e.name])a.exTimes[e.name]=e.time;});
-    a.etc+=Number(r.etc_rev||0);a.hyo+=Number(r.hyojeong_rev||0);a.cvs+=Number(r.cvs_rev||0);a.goods+=Number(r.goods_rev||0);a.extra+=Number(r.extra_pax||0);
+    a.etc+=Number(r.etc_rev||0);a.hyo+=Number(r.hyojeong_rev||0);a.cvs+=Number(r.cvs_rev||0);a.goods+=Number(r.goods_rev||0);a.cvsTf+=Number(r.cvs_taxfree||0);a.goodsTf+=Number(r.goods_taxfree||0);a.extra+=Number(r.extra_pax||0);
     a.noshow+=Number(r.noshow_rev||0);a.noshowPax+=Number(r.noshow_pax||0);
     if(r.pos_pax!=null&&r.pos_pax!==''){a.pos+=Number(r.pos_pax);a.posN++;}});
   a.items=itemsByKind(rows);
@@ -961,6 +970,8 @@ function aggregate(rows){ // rows: 배열
   a.paxV=[0,1,2,3,4].map(v=>PAX.reduce((s,k)=>s+a.pax[k][v],0));
   a.paxFixed=a.paxV.reduce((s,x)=>s+x,0);a.paxSum=a.paxFixed+a.exPax;a.paxTotal=a.paxSum+a.extra;
   a.cruise=a.rev.reduce((s,x)=>s+x,0)+a.exRev;a.ops=a.cruise+a.noshow+a.etc+a.hyo;a.retail=a.cvs+a.goods;a.total=a.ops+a.retail;
+  // v2.14 면세: 소매 매출 중 면세분(VAT 없음). VAT별도 합계 = (합계 − 면세) ÷ 1.1 + 면세 — 면세 있을 때만 화면·엑셀에 표시
+  a.taxfree=a.cvsTf+a.goodsTf;a.totalNet=Math.round((a.total-a.taxfree)/1.1+a.taxfree);a.retailNet=Math.round((a.retail-a.taxfree)/1.1+a.taxfree);
   return a;
 }
 
@@ -989,6 +1000,8 @@ function buildMonthSheet(wb,ym,rowsByDate,weeks,opt){opt=opt||{};
   const mdays=[];for(let i=1;i<=dim;i++)mdays.push(ym+'-'+String(i).padStart(2,'0'));
   bodyFooter(ws,L,denomFor(mdays,opt.sched,a),a.cvs,a.goods);
   setCell(ws,'C19',a.etc,{font:fnt(10),nf:NUM,align:RIGHTV});setCell(ws,'C20',a.hyo,{font:fnt(10),nf:NUM,align:RIGHTV});
+  if(a.taxfree){let tr=28;taxfreeNotes(a,'*월간 ').forEach(t=>setCell(ws,`B${tr++}`,t,{font:fnt(11),align:RIGHTV}));
+    rows.forEach(d=>{const ta=aggregate([d]);if(ta.taxfree)setCell(ws,`B${tr++}`,`*${d2(d.sales_date).getDate()}일 [면세] ${[ta.cvsTf?'편의점 '+fmtNum(ta.cvsTf)+'원':'',ta.goodsTf?'굿즈샵 '+fmtNum(ta.goodsTf)+'원':''].filter(Boolean).join(' · ')}`,{font:fnt(11),align:RIGHTV});});}
   // 주차별 요약 (J열~)
   const jc=(i)=>colL(J.charCodeAt(0)-65+i);
   const hdr=['주차','기간','인원(명)','운항 매출','소매 매출','매출 합계'];
@@ -1178,13 +1191,13 @@ function readItems(){const out=[];const rows={};$$('#tab-daily [data-it]').forEa
 function fillItems(items){Object.values(ITEM_TBL).forEach(sel=>$(sel+' tbody').innerHTML='');$$('#itNight [data-it]').forEach(el=>el.value='');
   (items||[]).forEach(it=>{if(it.kind==='야간운항'){$$('#itNight [data-it]').forEach(el=>{const v=it[el.dataset.k];el.value=(v==null||v===0)?'':v;});}else if(ITEM_TBL[it.kind])addItemRow(it.kind,it);});}
 function readForm(){const row=emptyRow(dDate.value);$$('#tab-daily [data-f]').forEach(el=>{row[el.dataset.f]=el.type==='number'?(el.value===''?0:Number(el.value)):(el.value||null);});
-  row.etc_rev=Number($('#fEtc').value||0);row.hyojeong_rev=Number($('#fHyo').value||0);row.cvs_rev=Number($('#fCvs').value||0);row.goods_rev=Number($('#fGoods').value||0);
+  row.etc_rev=Number($('#fEtc').value||0);row.hyojeong_rev=Number($('#fHyo').value||0);row.cvs_rev=Number($('#fCvs').value||0);row.goods_rev=Number($('#fGoods').value||0);row.cvs_taxfree=Number($('#fCvsTf').value||0);row.goods_taxfree=Number($('#fGoodsTf').value||0);
   row.pos_pax=$('#fPosPax').value===''?null:Number($('#fPosPax').value);row.etc_note=$('#fEtcNote').value.trim()||null;row.memo=$('#fMemo').value.trim()||null;
   const cur=cache[dDate.value];row.extra_pax=cur?Number(cur.extra_pax||0):0;row.extra_pax_note=cur?(cur.extra_pax_note||null):null; // 구버전 필드 보존
   row.items=readItems();row.extra_voyages=readExtras();if(curWx&&curWx.date===row.sales_date)row.weather=curWx.w;return row;}
 function fillForm(row){dailyDirty=false;row=row||emptyRow(dDate.value);$$('#tab-daily [data-f]').forEach(el=>{const v=row[el.dataset.f];el.value=(v==null?'':(el.type==='number'&&v===0?'':v));if(el.tagName==='SELECT')el.value=v||'운항';});
   for(let v=1;v<=5;v++){const r=prod(row.sales_date||dDate.value,v);const pe=$(`[data-f="v${v}_product"]`),te=$(`[data-f="v${v}_time"]`);if(!pe.value)pe.value=r.name;if(!te.value)te.value=r.time;}
-  const z=(v)=>(v==null||v===0)?'':v;$('#fEtc').value=z(row.etc_rev);$('#fHyo').value=z(row.hyojeong_rev);$('#fCvs').value=z(row.cvs_rev);$('#fGoods').value=z(row.goods_rev);
+  const z=(v)=>(v==null||v===0)?'':v;$('#fEtc').value=z(row.etc_rev);$('#fHyo').value=z(row.hyojeong_rev);$('#fCvs').value=z(row.cvs_rev);$('#fGoods').value=z(row.goods_rev);$('#fCvsTf').value=z(row.cvs_taxfree);$('#fGoodsTf').value=z(row.goods_taxfree);
   $('#fPosPax').value=row.pos_pax==null?'':row.pos_pax;$('#fEtcNote').value=row.etc_note||'';$('#fMemo').value=row.memo||'';fillItems(row.items);fillExtras(row.extra_voyages);recalc();}
 function recalc(){const row=readForm();const a=aggregate([row]);
   const cap=sched.cap,vs=sched(dDate.value||today());for(let v=1;v<=5;v++){$('#c'+v+'pax').textContent=fmt(a.paxV[v-1]);$('#c'+v+'rate').textContent=pct(a.paxV[v-1]/cap);}
@@ -1206,7 +1219,10 @@ async function loadDay(){const d=dDate.value;if(!d)return;$('#dLock').hidden=tru
   if(!canEdit()&&(ago<0||ago>=formDays)){$('#dLock').hidden=false;$('#dLock').textContent=ago<0?'미래 날짜는 입력할 수 없습니다.':`'입력' 권한은 ${formDays===1?'당일':'오늘 포함 최근 '+formDays+'일'}만 입력·수정할 수 있습니다. 이 날짜의 수정은 '수정' 권한자에게 요청하세요.`;}
   $('#dState').textContent=cache[d]?`저장됨 (${fmtTs(cache[d].updated_at)} ${cache[d].updated_by||''})`:'미입력';}
 dDate.onchange=loadDay;$('#dPrev').onclick=()=>{dDate.value=addDays(dDate.value,-1);loadDay();};$('#dNext').onclick=()=>{dDate.value=addDays(dDate.value,1);loadDay();};$('#dToday').onclick=()=>{dDate.value=today();loadDay();};
-async function saveDay(force){if(!session){showLogin('login');return false;}const row=readForm();row.updated_by=myName();row.device_id=deviceId;
+async function saveDay(force){if(!session){showLogin('login');return false;}const row=readForm();
+  if(row.cvs_taxfree>row.cvs_rev){toast('선내 편의점 면세분이 편의점 매출보다 큽니다. 확인 후 저장하세요.',true);$('#fCvsTf').focus();return false;}
+  if(row.goods_taxfree>row.goods_rev){toast('굿즈샵(MD) 면세분이 굿즈샵 매출보다 큽니다. 확인 후 저장하세요.',true);$('#fGoodsTf').focus();return false;}
+  row.updated_by=myName();row.device_id=deviceId;
   const btns=[$('#dSave'),$('#dSave2')];btns.forEach(b=>b.disabled=true);let ok=false;
   const base=cache[row.sales_date]?cache[row.sales_date].updated_at:null;
   try{const j=await api('일일저장',{row,base_updated_at:base,force:!!force});cache[row.sales_date]=j.row;dailyDirty=false;toast('저장되었습니다.');$('#dState').textContent=`저장됨 (${fmtTs(j.row.updated_at)} ${j.row.updated_by||''})`;ok=true;}
@@ -1291,7 +1307,7 @@ $('#wxRefresh').onclick=()=>loadWeather(dDate.value,true);
 /* ============ 동시 수정 방지 · 실시간 갱신 (v2.8) ============ */
 let dailyDirty=false,vlogDirty=false,cfCtx=null;
 const FIELD_LABEL=(k)=>{const m=k.match(/^v(\d)_(\w+)$/);if(m){const L={adult:'현장일반',disc:'현장우대',free:'현장무료',online:'온라인',rev:'매출',status:'운항',note:'비고',product:'상품',time:'시간'};return `${m[1]}항차 ${L[m[2]]||m[2]}`;}
-  return {etc_rev:'기타 매출',etc_note:'기타 비고',hyojeong_rev:'효정1호',cvs_rev:'선내 편의점',goods_rev:'굿즈샵',pos_pax:'포스상 인원',memo:'일 메모',noshow_rev:'노쇼 매출',noshow_pax:'노쇼 인원',items:'참고 항목',extra_voyages:'추가 항차',extra_pax:'항차 외 인원',extra_pax_note:'항차 외 비고'}[k]||k;};
+  return {etc_rev:'기타 매출',etc_note:'기타 비고',hyojeong_rev:'효정1호',cvs_rev:'선내 편의점',goods_rev:'굿즈샵',cvs_taxfree:'편의점 면세분',goods_taxfree:'굿즈샵 면세분',pos_pax:'포스상 인원',memo:'일 메모',noshow_rev:'노쇼 매출',noshow_pax:'노쇼 인원',items:'참고 항목',extra_voyages:'추가 항차',extra_pax:'항차 외 인원',extra_pax_note:'항차 외 비고'}[k]||k;};
 const fmtVal=(k,v)=>{if(v==null||v==='')return '-';if(k==='items')return (v||[]).map(i=>`${i.kind} ${i.name||''} ${fmt(i.amount)}원/${fmt(i.qty)}`).join(', ')||'-';
   if(k==='extra_voyages')return (v||[]).map(e=>`${e.name}${e.time?'('+e.time+')':''} ${fmt(e.rev)}원`).join(', ')||'-';if(typeof v==='number')return fmt(v);return String(v);};
 function diffDaily(theirs,mine){const keys=Object.keys(mine).filter(k=>!['sales_date','updated_by','device_id','updated_at','created_at','weather'].includes(k));const out=[];
@@ -1361,7 +1377,7 @@ async function renderReport(force){const d=rDate.value||today();rDate.value=d;co
   const num=(v,cls)=>`<td class="num${cls?' '+cls:''}">${v?fmt(v):'<span style="color:var(--stone)">-</span>'}</td>`;
   let h=`<div class="rh"><div><h1>크루즈 사업본부 일일 매출 보고</h1><div class="sub">가평크루즈 · 단위: 원, VAT 포함${vs.length?` · 운항 스케줄 ${vs.map(v=>v+'항차').join('·')} (정원 ${cap}명)`:' · 스케줄상 휴무일'}</div></div>
     <div class="date"><b>${dateKo}</b><span>작성 ${esc(row.updated_by||'')} · ${esc(fmtTs(row.updated_at))}</span></div></div>`;
-  h+=`<div class="kpi"><div><small>매출 합계</small><b class="num">${fmt(a.total)}</b></div><div><small>운항 매출</small><b class="num">${fmt(a.ops)}</b></div><div><small>소매 매출 (매점·MD)</small><b class="num">${fmt(a.retail)}</b></div>
+  h+=`<div class="kpi"><div><small>매출 합계</small><b class="num">${fmt(a.total)}</b>${a.taxfree?`<span class="hint" style="display:block;font-size:11px;margin-top:2px;white-space:nowrap">VAT별도 ${fmt(a.totalNet)}</span>`:''}</div><div><small>운항 매출</small><b class="num">${fmt(a.ops)}</b></div><div><small>소매 매출 (매점·MD)</small><b class="num">${fmt(a.retail)}</b></div>
     <div><small>탑승 인원</small><b class="num">${fmt(a.paxSum)}<span style="font-size:12px;font-weight:600"> 명</span></b></div><div><small>탑승률</small><b class="num">${nRun?pct(rate):'-'}</b></div><div><small>운항 횟수 (실제/예정)</small><b class="num">${a.runsTotal} / ${nRun}</b></div></div>`;
   // 항차표
   h+=`<h3>항차별 탑승 · 매출</h3><div class="tblwrap"><table class="tbl"><thead><tr><th class="c">항차</th><th class="c">상품</th><th class="c">운항</th><th>현장일반</th><th>현장우대</th><th>현장무료</th><th>온라인</th><th>합계(명)</th><th>탑승률</th><th>매출</th><th class="l">비고</th></tr></thead><tbody>`;
@@ -1377,7 +1393,7 @@ async function renderReport(force){const d=rDate.value||today();rDate.value=d;co
   // 매출 구성 + 참고 항목
   const comp=[['항차 매출 (추가 항차 포함)',a.cruise]];if(a.noshow)comp.push(['노쇼 매출',a.noshow]);if(a.etc)comp.push([`기타 매출${row.etc_note?' · '+esc(row.etc_note):''}`,a.etc]);if(a.hyo)comp.push(['효정1호 매출',a.hyo]);
   let compH=`<h3>매출 구성</h3><table class="tbl"><tbody>${comp.map(([k,v])=>`<tr><td class="l">${k}</td>${num(v)}</tr>`).join('')}<tr class="sub"><td class="l">운항 매출 합계</td>${num(a.ops)}</tr>
-    <tr><td class="l">선내 편의점</td>${num(a.cvs)}</tr><tr><td class="l">MD</td>${num(a.goods)}</tr><tr class="sub"><td class="l">소매 매출 합계</td>${num(a.retail)}</tr><tr class="grand"><td class="l">매출 합계 (운항+소매)</td><td class="num">${fmt(a.total)}</td></tr>${row.pos_pax!=null&&row.pos_pax!==''?`<tr><td class="l hint">포스상 인원 (참고)</td><td class="num">${fmt(row.pos_pax)} 명</td></tr>`:''}</tbody></table>`;
+    <tr><td class="l">선내 편의점</td>${num(a.cvs)}</tr>${a.cvsTf?`<tr class="tf"><td class="l hint">└ 면세분 (편의점)</td><td class="num hint">${fmt(a.cvsTf)}</td></tr>`:''}<tr><td class="l">MD</td>${num(a.goods)}</tr>${a.goodsTf?`<tr class="tf"><td class="l hint">└ 면세분 (MD)</td><td class="num hint">${fmt(a.goodsTf)}</td></tr>`:''}<tr class="sub"><td class="l">소매 매출 합계</td>${num(a.retail)}</tr><tr class="grand"><td class="l">매출 합계 (운항+소매)</td><td class="num">${fmt(a.total)}</td></tr>${a.taxfree?`<tr><td class="l">매출 합계 (VAT별도)<div class="hint" style="font-size:11px">(합계 − 면세 ${fmt(a.taxfree)}) ÷ 1.1 + 면세</div></td><td class="num"><b>${fmt(a.totalNet)}</b></td></tr>`:''}${row.pos_pax!=null&&row.pos_pax!==''?`<tr><td class="l hint">포스상 인원 (참고)</td><td class="num">${fmt(row.pos_pax)} 명</td></tr>`:''}</tbody></table>`;
   const kinds=KINDS.filter(k=>a.items[k].n>0);let refH='';
   if(kinds.length){refH=`<h3>참고 항목 <span class="hint" style="font-weight:500">(항차 매출·인원에 포함된 내역)</span></h3><table class="tbl"><thead><tr><th class="c">구분</th><th class="l">내용</th><th>매출액</th><th>인원/매수</th></tr></thead><tbody>`;
     kinds.forEach(k=>{const its=(row.items||[]).filter(it=>it.kind===k);its.forEach((it,i)=>{refH+=`<tr>${i===0?`<td class="c" rowspan="${its.length}"><b>${k}</b></td>`:''}<td class="l">${esc(it.name||'')}</td>${num(it.amount)}<td class="num">${it.qty?fmt(it.qty)+' '+QTY_LABEL[k]:'-'}</td></tr>`;});
@@ -1479,9 +1495,13 @@ function summaryTable(a,days,titleCols){ // 양식 표 HTML (1~5항차 + 추가 
   h+=`<tr><td class="l">효정1호 매출</td><td class="num" colspan="${NC}">${fmt(a.hyo)}</td></tr>`;
   h+=`<tr class="sub"><td class="l">운항 매출 합계</td><td class="num" colspan="${NC}">${fmt(a.ops)}</td></tr>`;
   h+=`<tr><td class="l">선내 편의점 매출</td><td class="num" colspan="${NC}">${fmt(a.cvs)}</td></tr>`;
+  if(a.cvsTf)h+=`<tr class="tf"><td class="l hint">└ 면세분 (편의점)</td><td class="num hint" colspan="${NC}">${fmt(a.cvsTf)}</td></tr>`;
   h+=`<tr><td class="l">굿즈샵 매출</td><td class="num" colspan="${NC}">${fmt(a.goods)}</td></tr>`;
+  if(a.goodsTf)h+=`<tr class="tf"><td class="l hint">└ 면세분 (굿즈샵)</td><td class="num hint" colspan="${NC}">${fmt(a.goodsTf)}</td></tr>`;
   h+=`<tr class="sub"><td class="l">소매 매출 합계</td><td class="num" colspan="${NC}">${fmt(a.retail)}</td></tr>`;
-  h+=`<tr class="grand"><td class="l">매출 합계 (운항+소매)</td><td class="num" colspan="${NC}">${fmt(a.total)}</td></tr></tbody></table>`;
+  h+=`<tr class="grand"><td class="l">매출 합계 (운항+소매)</td><td class="num" colspan="${NC}">${fmt(a.total)}</td></tr>`;
+  if(a.taxfree)h+=`<tr><td class="l">매출 합계 (VAT별도) <span class="hint">(합계 − 면세 ${fmt(a.taxfree)}) ÷ 1.1 + 면세</span></td><td class="num" colspan="${NC}"><b>${fmt(a.totalNet)}</b></td></tr>`;
+  h+=`</tbody></table>`;
   return h;}
 function dailyTable(days){ // 일별 내역 표
   let h=`<table class="tbl"><thead><tr><th>일자</th><th>인원(명)</th><th>크루즈 매출</th><th>노쇼</th><th>기타</th><th>효정1호</th><th>운항 합계</th><th>편의점</th><th>굿즈샵</th><th>소매 합계</th><th>매출 합계</th><th class="l">참고 항목 · 비고</th></tr></thead><tbody>`;
@@ -1491,7 +1511,7 @@ function dailyTable(days){ // 일별 내역 표
     const a=aggregate([r]);const notes=[];for(let v=1;v<=5;v++){if(r[`v${v}_status`]!=='운항')notes.push(`${v}항차 ${r[`v${v}_status`]}`);else if(r[`v${v}_note`])notes.push(`${v}항차 ${r[`v${v}_note`]}`);}
     (r.extra_voyages||[]).forEach(e=>{const p=PAX.reduce((s,k)=>s+Number(e[k]||0),0);notes.unshift(`[추가] ${e.name}${e.time?' '+e.time:''} ${p}명${e.rev?' '+fmt(e.rev)+'원':''}${e.status!=='운항'?' '+e.status:''}`);});
     (r.items||[]).forEach(it=>notes.push(`[${it.kind}] ${it.name||''} ${it.qty?it.qty+QTY_LABEL[it.kind]:''} ${it.amount?fmt(it.amount)+'원':''}`.replace(/\s+/g,' ').trim()));
-    if(r.etc_note)notes.push('[기타] '+r.etc_note);if(r.extra_pax_note)notes.push(r.extra_pax_note);if(r.memo)notes.push(r.memo);
+    if(r.etc_note)notes.push('[기타] '+r.etc_note);if(a.taxfree)notes.push(`[면세] ${[a.cvsTf?'편의점 '+fmt(a.cvsTf)+'원':'',a.goodsTf?'굿즈샵 '+fmt(a.goodsTf)+'원':''].filter(Boolean).join(' · ')} (VAT별도 합계 ${fmt(a.totalNet)}원)`);if(r.extra_pax_note)notes.push(r.extra_pax_note);if(r.memo)notes.push(r.memo);
     h+=`<tr><td class="c"><a href="#" data-goday="${d}">${lab}</a></td><td class="num">${fmt(a.paxSum)}${a.extra?'<span class="hint">+'+fmt(a.extra)+'</span>':''}</td><td class="num">${fmt(a.cruise)}</td><td class="num">${fmt(a.noshow)}</td><td class="num">${fmt(a.etc)}</td><td class="num">${fmt(a.hyo)}</td><td class="num"><b>${fmt(a.ops)}</b></td><td class="num">${fmt(a.cvs)}</td><td class="num">${fmt(a.goods)}</td><td class="num"><b>${fmt(a.retail)}</b></td><td class="num"><b>${fmt(a.total)}</b></td><td class="l" style="white-space:normal;font-size:12px">${esc(notes.join(' · '))}</td></tr>`;});
   h+=`<tr class="tot"><td class="c">합계</td><td class="num">${fmt(T.paxTotal)}</td><td class="num">${fmt(T.cruise)}</td><td class="num">${fmt(T.noshow)}</td><td class="num">${fmt(T.etc)}</td><td class="num">${fmt(T.hyo)}</td><td class="num">${fmt(T.ops)}</td><td class="num">${fmt(T.cvs)}</td><td class="num">${fmt(T.goods)}</td><td class="num">${fmt(T.retail)}</td><td class="num">${fmt(T.total)}</td><td></td></tr></tbody></table>`;
   return h;}
