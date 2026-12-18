@@ -527,6 +527,7 @@ table{border-collapse:collapse;width:100%}
       <span class="grow"></span>
       <button class="btn primary" id="wfPdf">⬇ 월간 현황 PDF</button>
       <button class="btn" id="wfXlsx">청구용 대장 엑셀</button>
+      <button class="btn" id="wfTrash" hidden title="삭제된 내역 보기·복원 (관리자)">🗑 삭제 내역</button>
     </div>
     <div class="kpi" id="wfKpi"></div>
     <div id="wfPrint" class="rpt wfp" hidden></div>
@@ -543,6 +544,10 @@ table{border-collapse:collapse;width:100%}
     </tr></thead><tbody id="wfBody"></tbody><tfoot id="wfFoot"></tfoot></table></div><datalist id="wfOrgList"><option value="HJ천주천보수련원"><option value="효정글로벌통일재단"></datalist>
     <div class="hint" style="margin-top:6px">상태: 접수(금액 미입력) → 금액확정(금액 입력됨) → 청구완료(월말 청구 후 '수정' 권한자가 처리). 취소 건은 대장·집계에서 제외됩니다. '입력' 권한은 당일 내역의 금액만 입력할 수 있습니다.</div>
   </div>
+  <div class="overlay" id="wfTrashBox" hidden><div class="box" style="max-width:980px;width:96%">
+    <div class="row between"><h2 style="margin:0">삭제 내역 <span class="hint" style="font-weight:500">(최근 90일 · 복원하면 같은 접수번호로 되살아남)</span></h2><button class="btn" id="wfTrashClose">닫기</button></div>
+    <div style="max-height:65vh;overflow:auto;margin-top:10px"><table class="tbl"><thead><tr><th>삭제 일시</th><th>삭제자</th><th>접수번호</th><th>이용일</th><th>항차</th><th>소속기관</th><th>성명</th><th>이용구분</th><th>인원</th><th>이용금액</th><th>연락처</th><th>상태</th><th></th></tr></thead><tbody id="wfTrashBody"></tbody></table></div>
+  </div></div>
   <div class="overlay" id="wfQrBox" hidden><div class="box" style="text-align:center;max-width:420px">
     <h2>임직원 할인 QR</h2><div class="sub" id="wfQrUrl"></div>
     <div id="wfQrImg" style="display:flex;justify-content:center;margin:8px 0"></div>
@@ -1689,7 +1694,14 @@ async function wfApi(op,payload){
 const WF_ORG_SUGGEST=['HJ천주천보수련원','효정글로벌통일재단']; // 청구처 입력 제안(직접 입력 가능)
 const wfCreditOrgs=(rows)=>[...new Set(rows.map(r=>r.credit_org).filter(Boolean))].sort((a,b)=>(WF_ORG_SUGGEST.indexOf(a)+1||99)-(WF_ORG_SUGGEST.indexOf(b)+1||99)||a.localeCompare(b,'ko'));
 function wfDefaultSelf(r,amount){const pax=Math.max(1,+r.pax||1);if(r.use_type==='크루즈 승선')return Math.min(amount,WF_SELF_PAY*pax);return Math.round(amount/2);}
-function wfInit(){if(!$('#wfFrom').value){const t=today();$('#wfFrom').value=t.slice(0,8)+'01';$('#wfTo').value=t;}$('#wfFormLink').href=WF_FORM_URL;if(!wfRows.length)wfLoad();}
+const wfVoyLabel=v=>v==null?'-':({0:'해돋이',11:'커피1',12:'커피2'})[v]||v+'항차';
+async function wfTrashOpen(){let rows=[];try{rows=(await wfApi('삭제내역',{days:90})).rows||[];}catch(e){toast(e.message,true);return;}
+  const tb=$('#wfTrashBody');
+  tb.innerHTML=rows.length?rows.map(t=>{const d=t.data||{};return `<tr><td class="c">${esc(fmtTs(t.deleted_at))}</td><td class="c">${esc(t.deleted_by||'-')}</td><td class="c num">${esc(t.receipt_no||'')}</td><td class="c">${esc(String(t.use_date||'').slice(5))}</td><td class="c">${esc(String(wfVoyLabel(d.voyage)))}</td><td class="l">${esc(d.org_name||'')}</td><td class="c">${esc(d.staff_name||'')}</td><td class="c">${esc(d.use_type||'')}</td><td class="num">${d.pax==null?'-':fmt(d.pax)}</td><td class="num">${d.amount==null?'-':fmt(d.amount)}</td><td class="c">${esc(d.phone||'')}</td><td class="c">${esc(d.status||'')}</td><td class="c">${t.restored_at?`<span class="hint">복원됨<br>${esc(fmtTs(t.restored_at))} ${esc(t.restored_by||'')}</span>`:`<button class="btn sm" data-restore="${t.trash_id}">복원</button>`}</td></tr>`;}).join(''):'<tr><td colspan="13" class="c hint">최근 90일 동안 삭제된 내역이 없습니다.</td></tr>';
+  tb.querySelectorAll('[data-restore]').forEach(b=>b.onclick=async()=>{if(!confirm('이 내역을 원래 접수번호로 복원할까요?'))return;b.disabled=true;try{await wfApi('복원',{trash_id:+b.dataset.restore});toast('복원됨');wfTrashOpen();wfLoad();}catch(e){toast(e.message,true);b.disabled=false;}});
+  $('#wfTrashBox').hidden=false;}
+$('#wfTrash').onclick=wfTrashOpen;$('#wfTrashClose').onclick=()=>$('#wfTrashBox').hidden=true;
+function wfInit(){$('#wfTrash').hidden=!isAdmin();if(!$('#wfFrom').value){const t=today();$('#wfFrom').value=t.slice(0,8)+'01';$('#wfTo').value=t;}$('#wfFormLink').href=WF_FORM_URL;if(!wfRows.length)wfLoad();}
 async function wfLoad(){try{const j=await wfApi('조회',{from:$('#wfFrom').value,to:$('#wfTo').value,status:$('#wfStatus').value||undefined});wfRows=j.rows||[];wfRender();}catch(e){toast(e.message,true);}}
 function wfKpi(rows){const live=rows.filter(r=>r.status!=='취소');const sum=(k,f)=>live.filter(f||(()=>true)).reduce((a,r)=>a+(+r[k]||0),0);
   const noAmt=live.filter(r=>r.amount==null).length;
@@ -1735,7 +1747,7 @@ function wfRender(){const tb=$('#wfBody');wfFoot();wfKpi(wfRows);const rows=wfRo
     b.disabled=true;try{const j=await wfApi('금액저장',p);const i=wfRows.findIndex(x=>x.id===j.row.id);if(i>=0)wfRows[i]=j.row;toast('저장됨');wfRender();}catch(e){toast(e.message,true);b.disabled=false;}});
   tb.querySelectorAll('[data-st]').forEach(b=>b.onclick=async()=>{const r=wfRows.find(x=>x.id===+b.dataset.id);if(b.dataset.st==='취소'&&!confirm(`${r.staff_name}(${r.org_name}) 건을 취소할까요? 대장·집계에서 제외됩니다.`))return;
     try{await wfApi('상태변경',{ids:[+b.dataset.id],status:b.dataset.st});toast(b.dataset.st==='취소'?'취소됨':'복원됨');wfLoad();}catch(e){toast(e.message,true);}});
-  tb.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('이 내역을 영구 삭제할까요? (되돌릴 수 없음 — 보통은 "취소"를 쓰세요)'))return;try{await wfApi('삭제',{id:+b.dataset.del});toast('삭제됨');wfLoad();}catch(e){toast(e.message,true);}});}
+  tb.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('이 내역을 삭제할까요? (보통은 "취소"를 쓰세요 · 삭제한 내역은 「🗑 삭제 내역」에서 복원할 수 있음)'))return;try{await wfApi('삭제',{id:+b.dataset.del});toast('삭제됨 — 「🗑 삭제 내역」에서 복원 가능');wfLoad();}catch(e){toast(e.message,true);}});}
 async function wfBulk(status){const ids=$$('.wfChk:checked').map(c=>+c.dataset.id);if(!ids.length){toast('선택된 건이 없습니다.',true);return;}
   if(status==='청구완료'&&wfRows.some(r=>ids.includes(r.id)&&r.amount==null)&&!confirm('금액이 입력되지 않은 건이 포함되어 있습니다. 그래도 청구완료로 바꿀까요?'))return;
   try{const j=await wfApi('상태변경',{ids,status});toast(`${j.count}건 ${status}`);wfLoad();}catch(e){toast(e.message,true);}}
