@@ -525,6 +525,8 @@ table{border-collapse:collapse;width:100%}
       <span class="grow"></span>
       <button class="btn primary" id="wfPdf">⬇ 월간 현황 PDF</button>
       <button class="btn" id="wfXlsx">청구용 대장 엑셀</button>
+      <button class="btn" id="wfFnd" title="효정글로벌통일재단 제출용 — 재단이용대장 양식(이용구분별 시트)">⬇ 재단이용대장</button>
+      <button class="btn" id="wfRoster" hidden title="임직원 명단 관리 (관리자) — 명단에 있는 이름만 QR 등록 허용">👥 임직원 명단</button>
       <button class="btn" id="wfTrash" hidden title="삭제된 내역 보기·복원 (관리자)">🗑 삭제 내역</button>
     </div>
     <div class="kpi" id="wfKpi"></div>
@@ -545,6 +547,22 @@ table{border-collapse:collapse;width:100%}
   <div class="overlay" id="wfTrashBox" hidden><div class="box" style="max-width:980px;width:96%">
     <div class="row between"><h2 style="margin:0">삭제 내역 <span class="hint" style="font-weight:500">(최근 90일 · 복원하면 같은 접수번호로 되살아남)</span></h2><button class="btn" id="wfTrashClose">닫기</button></div>
     <div style="max-height:65vh;overflow:auto;margin-top:10px"><table class="tbl"><thead><tr><th>삭제 일시</th><th>삭제자</th><th>접수번호</th><th>이용일</th><th>항차</th><th>소속기관</th><th>성명</th><th>이용구분</th><th>인원</th><th>이용금액</th><th>연락처</th><th>상태</th><th></th></tr></thead><tbody id="wfTrashBody"></tbody></table></div>
+  </div></div>
+  <div class="overlay" id="wfRosterBox" hidden><div class="box" style="max-width:900px;width:96%">
+    <div class="row between"><h2 style="margin:0">임직원 명단 <span class="hint" style="font-weight:500">(명단이 등록된 소속기관은 명단에 있는 이름만 QR 등록 가능 · 띄어쓰기 없이 비교)</span></h2><button class="btn" id="wfRosterClose">닫기</button></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px;align-items:flex-end">
+      <label class="f" style="margin:0">소속기관<select id="rsOrg"><option>효정글로벌통일재단</option><option>HJ천주천보수련원</option></select></label>
+      <label class="f" style="margin:0">부서<input type="text" id="rsDept" placeholder="예) 천원궁 운영본부" style="width:160px"></label>
+      <label class="f" style="margin:0">성명<input type="text" id="rsName" placeholder="띄어쓰기 없이" style="width:120px"></label>
+      <button class="btn primary" id="rsAdd">+ 추가</button>
+      <span class="grow"></span>
+      <input type="search" id="rsQ" placeholder="이름·부서 검색" style="width:160px">
+    </div>
+    <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">여러 명 한꺼번에 붙여넣기 (한 줄에 1명 · 「부서[탭]성명」 또는 성명만)</summary>
+      <div class="row" style="gap:8px;margin-top:6px;align-items:flex-start"><textarea id="rsPaste" rows="5" style="flex:1;font-size:12px" placeholder="천원궁 운영본부&#9;홍길동&#10;김철수"></textarea><button class="btn" id="rsPasteAdd">붙여넣기 추가</button></div></details>
+    <div class="hint" id="rsCount" style="margin-top:8px"></div>
+    <div style="max-height:55vh;overflow:auto;margin-top:6px"><table class="tbl" id="rsTbl"><thead><tr><th style="width:28px">No</th><th>소속기관</th><th style="width:170px">부서</th><th style="width:130px">성명</th><th style="width:60px">사용</th><th style="width:60px">저장</th><th style="width:60px">삭제</th></tr></thead><tbody id="rsBody"></tbody></table></div>
+    <div class="hint" style="margin-top:6px">'사용'을 끄면 명단에는 남지만 QR 등록이 막힙니다. 기관의 명단을 모두 지우면 그 기관은 검사 없이 등록됩니다.</div>
   </div></div>
   <div class="overlay" id="wfQrBox" hidden><div class="box" style="text-align:center;max-width:420px">
     <h2>임직원 할인 QR</h2><div class="sub" id="wfQrUrl"></div>
@@ -1681,7 +1699,50 @@ async function wfTrashOpen(){let rows=[];try{rows=(await wfApi('삭제내역',{d
   tb.querySelectorAll('[data-restore]').forEach(b=>b.onclick=async()=>{if(!confirm('이 내역을 원래 접수번호로 복원할까요?'))return;b.disabled=true;try{await wfApi('복원',{trash_id:+b.dataset.restore});toast('복원됨');wfTrashOpen();wfLoad();}catch(e){toast(e.message,true);b.disabled=false;}});
   $('#wfTrashBox').hidden=false;}
 $('#wfTrash').onclick=wfTrashOpen;$('#wfTrashClose').onclick=()=>$('#wfTrashBox').hidden=true;
-function wfInit(){$('#wfTrash').hidden=!isAdmin();if(!$('#wfFrom').value){const t=today();$('#wfFrom').value=t.slice(0,8)+'01';$('#wfTo').value=t;}$('#wfFormLink').href=WF_FORM_URL;if(!wfRows.length)wfLoad();}
+// ===== 임직원 명단 관리 (관리자) =====
+let rsRows=[];
+async function rsLoad(){try{rsRows=(await wfApi('명단조회',{})).rows||[];}catch(e){toast(e.message,true);rsRows=[];}rsRender();}
+function rsRender(){const q=($('#rsQ').value||'').replace(/\s+/g,'').toLowerCase();const list=rsRows.filter(r=>!q||(r.name+(r.dept||'')).replace(/\s+/g,'').toLowerCase().includes(q));
+  const byOrg={};rsRows.forEach(r=>{byOrg[r.org]=(byOrg[r.org]||0)+1;});$('#rsCount').textContent=Object.entries(byOrg).map(([o,n])=>`${o} ${n}명`).join(' · ')||'등록된 명단 없음';
+  $('#rsBody').innerHTML=list.length?list.map((r,i)=>`<tr data-rid="${r.id}" class="${r.active?'':'wf-cancel'}"><td class="c">${i+1}</td><td class="l">${esc(r.org)}</td><td><input type="text" data-rk="dept" value="${esc(r.dept||'')}" maxlength="40"></td><td><input type="text" data-rk="name" value="${esc(r.name)}" maxlength="30"></td><td class="c"><input type="checkbox" data-rk="active"${r.active?' checked':''}></td><td class="c"><button class="btn sm primary" data-rsave="${r.id}">저장</button></td><td class="c"><button class="btn sm danger" data-rdel="${r.id}">삭제</button></td></tr>`).join(''):'<tr><td colspan="7" class="c hint">명단이 없습니다.</td></tr>';
+  $('#rsBody').querySelectorAll('[data-rk="active"]').forEach(cb=>cb.onchange=async()=>{const id=+cb.closest('tr').dataset.rid;try{await wfApi('명단변경',{id,active:cb.checked});toast(cb.checked?'사용':'사용 안 함');const r=rsRows.find(x=>x.id===id);if(r)r.active=cb.checked;cb.closest('tr').classList.toggle('wf-cancel',!cb.checked);}catch(e){toast(e.message,true);cb.checked=!cb.checked;}});
+  $('#rsBody').querySelectorAll('[data-rsave]').forEach(b=>b.onclick=async()=>{const tr=b.closest('tr'),id=+b.dataset.rsave;const g=k=>tr.querySelector(`[data-rk="${k}"]`).value;b.disabled=true;try{const j=await wfApi('명단변경',{id,dept:g('dept'),name:g('name')});const i=rsRows.findIndex(x=>x.id===id);if(i>=0)rsRows[i]=j.row;toast('저장됨');rsRender();}catch(e){toast(e.message,true);b.disabled=false;}});
+  $('#rsBody').querySelectorAll('[data-rdel]').forEach(b=>b.onclick=async()=>{const r=rsRows.find(x=>x.id===+b.dataset.rdel);if(!confirm(`${r?r.name:''} 을(를) 명단에서 삭제할까요?`))return;try{await wfApi('명단삭제',{id:+b.dataset.rdel});toast('삭제됨');rsLoad();}catch(e){toast(e.message,true);}});}
+async function rsAddRows(rows){if(!rows.length){toast('추가할 이름이 없습니다.',true);return;}try{const j=await wfApi('명단추가',{rows});toast(`${j.added}명 추가${j.skipped?` · ${j.skipped}명 이미 있음`:''}`);rsLoad();}catch(e){toast(e.message,true);}}
+$('#rsAdd').onclick=()=>{const name=$('#rsName').value.replace(/\s+/g,'');if(name.length<2){toast('성명을 입력하세요.',true);return;}rsAddRows([{org:$('#rsOrg').value,dept:$('#rsDept').value.trim(),name}]);$('#rsName').value='';};
+$('#rsName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#rsAdd').click();}});
+$('#rsPasteAdd').onclick=()=>{const org=$('#rsOrg').value;const rows=$('#rsPaste').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const t=l.split(/\t|\s{2,}/).map(x=>x.trim()).filter(Boolean);return t.length>=2?{org,dept:t[0],name:t[t.length-1].replace(/\s+/g,'')}:{org,dept:'',name:t[0].replace(/\s+/g,'')};}).filter(r=>r.name.length>=2);rsAddRows(rows);$('#rsPaste').value='';};
+$('#rsQ').addEventListener('input',rsRender);
+$('#wfRoster').onclick=()=>{$('#wfRosterBox').hidden=false;rsLoad();};$('#wfRosterClose').onclick=()=>$('#wfRosterBox').hidden=true;
+
+// ===== 재단이용대장 엑셀 (효정글로벌통일재단 제출 양식 · 이용구분별 시트) =====
+const FND_ORG='효정글로벌통일재단', FND_TPL='foundation_ledger_template.xlsx';
+const FND_SHEETS=[['크루즈 승선','가평크루즈 (크루즈 승선)'],['MD','가평크루즈 MD'],['선내매점','가평크루즈 선내매점']];
+// 양식 파일을 그대로 열어 셀만 채움 (병합·테두리·열너비·인쇄설정 유지). 20행 초과 시 25행 복제. groups:[{sheet,store,rows:[{date,staff,rel,actual,total,self,credit}]}]
+async function buildFoundationLedger(E,buf,groups){
+  const wb=new E.Workbook();await wb.xlsx.load(buf);const tpl=wb.worksheets[0];const tplModel=JSON.parse(JSON.stringify(tpl.model));const sheets=[];
+  groups.forEach((g,i)=>{let ws;if(i===0){ws=tpl;ws.name=g.sheet;}else{ws=wb.addWorksheet(g.sheet);const m=JSON.parse(JSON.stringify(tplModel));m.name=g.sheet;m.id=ws.id;ws.model=m;(tplModel.merges||[]).forEach(rg=>{try{ws.mergeCells(rg);}catch(e){}});}sheets.push([ws,g]);});
+  for(const [ws,g] of sheets){const list=g.rows||[];const n=Math.max(list.length,20);const extra=n-20;if(extra>0)ws.duplicateRow(25,extra,true);const totalRow=26+extra;
+    ws.getCell('A2').value='이용매장명 : '+(g.store||'');
+    for(let i=0;i<n;i++){const r=6+i,d=list[i];ws.getCell('A'+r).value=i+1;
+      const bc=ws.getCell('B'+r);bc.value=d?new Date(d.date+'T00:00:00Z'):null;bc.style=Object.assign({},bc.style,{numFmt:'yyyy-mm-dd',alignment:{horizontal:'center',vertical:'middle'}});
+      ws.getCell('C'+r).value=d?d.staff:null;ws.getCell('D'+r).value=d?(d.rel==='지인'?null:d.rel):null;ws.getCell('E'+r).value=d&&d.rel==='지인'?(d.actual||''):null;
+      ws.getCell('F'+r).value=d&&d.total!=null?Number(d.total):null;ws.getCell('G'+r).value=d&&d.self!=null?Number(d.self):null;ws.getCell('H'+r).value=d&&d.credit!=null?Number(d.credit):null;
+      ['F','G','H'].forEach(c=>{const x=ws.getCell(c+r);x.style=Object.assign({},x.style,{numFmt:'#,##0',alignment:{horizontal:'right',vertical:'middle',indent:1},font:{name:'Malgun Gothic',size:10}});});}
+    ['F','G','H'].forEach(c=>{ws.getCell(c+totalRow).value={formula:`SUM(${c}6:${c}${totalRow-1})`};});ws.pageSetup.printArea='A1:H'+totalRow;}
+  return wb.xlsx.writeBuffer();}
+async function wfFoundation(){const sq=v=>String(v||'').replace(/\s+/g,'');
+  const rows=wfRows.filter(r=>r.status!=='취소'&&sq(r.credit_org||r.org_name)===sq(FND_ORG)).sort((a,b)=>a.use_date.localeCompare(b.use_date)||a.id-b.id);
+  if(!rows.length){toast('조회 기간에 재단(효정글로벌통일재단) 귀속 내역이 없습니다.',true);return;}
+  const groups=FND_SHEETS.map(([ut,store])=>({sheet:ut,store,rows:rows.filter(r=>wfUT(r.use_type)===ut).map(r=>({date:r.use_date,staff:r.staff_name,rel:r.relation==='기타'?'지인':r.relation,actual:r.actual_name||(r.relation==='지인'?'(미입력)':''),total:r.amount,self:r.self_pay,credit:r.credit_amt}))})).filter(g=>g.rows.length);
+  const noAmt=rows.filter(r=>r.amount==null).length,noAct=rows.filter(r=>r.relation==='지인'&&!r.actual_name).length;
+  let buf;try{const res=await fetch(FND_TPL+'?v='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('양식 파일을 찾을 수 없습니다 ('+res.status+')');buf=await res.arrayBuffer();}catch(e){toast(e.message,true);return;}
+  try{const out=await buildFoundationLedger(ExcelJS,buf,groups);const from=$('#wfFrom').value,to=$('#wfTo').value;const name=`재단이용대장_가평크루즈_${from.replace(/-/g,'')}_${to.replace(/-/g,'')}.xlsx`;
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+    toast(`${name} 다운로드 (${rows.length}건)`+(noAmt?` · 금액 미입력 ${noAmt}건은 빈칸`:'')+(noAct?` · 지인 이름 미입력 ${noAct}건`:''),!!(noAmt||noAct));}
+  catch(e){toast('재단이용대장 생성 실패: '+e.message,true);}}
+$('#wfFnd').onclick=wfFoundation;
+function wfInit(){$('#wfTrash').hidden=!isAdmin();$('#wfRoster').hidden=!isAdmin();if(!$('#wfFrom').value){const t=today();$('#wfFrom').value=t.slice(0,8)+'01';$('#wfTo').value=t;}$('#wfFormLink').href=WF_FORM_URL;if(!wfRows.length)wfLoad();}
 async function wfLoad(){try{const j=await wfApi('조회',{from:$('#wfFrom').value,to:$('#wfTo').value,status:$('#wfStatus').value||undefined});wfRows=j.rows||[];wfRender();}catch(e){toast(e.message,true);}}
 function wfKpi(rows){const live=rows.filter(r=>r.status!=='취소');const sum=(k,f)=>live.filter(f||(()=>true)).reduce((a,r)=>a+(+r[k]||0),0);
   const noAmt=live.filter(r=>r.amount==null).length;
@@ -1700,7 +1761,7 @@ function wfRender(){const tb=$('#wfBody');wfFoot();wfKpi(wfRows);const rows=wfRo
     return `<tr data-id="${r.id}" class="${r.status==='취소'?'wf-cancel':''}">
      <td class="c"><input type="checkbox" class="wfChk" data-id="${r.id}"></td><td class="c num">${esc(r.receipt_no||'')}</td><td class="c" title="${esc(r.use_date)}">${esc(r.use_date.slice(5))}<div class="hint" style="font-size:10.5px">${esc(r.submitted_at?fmtTs(r.submitted_at).slice(-5):'')}</div></td><td class="c"><select data-k="voyage"${dis}><option value=""${r.voyage==null?' selected':''}>-</option>${[1,2,3,4,5,0,11,12].map(v=>`<option value="${v}"${v===r.voyage?' selected':''}>${({0:'해돋이',11:'커피1',12:'커피2'})[v]||v}</option>`).join('')}</select></td>
      <td class="l" style="white-space:normal;min-width:120px">${canEdit()?`<input type="text" data-k="org_name" value="${esc(r.org_name)}" maxlength="60" style="width:150px;text-align:left" title="명함상 소속기관 (수정 권한)">`:esc(r.org_name)}</td><td class="c">${canEdit()?`<input type="text" data-k="staff_name" value="${esc(r.staff_name)}" maxlength="30" style="width:80px;text-align:center" title="명함상 성명 (수정 권한)">`:esc(r.staff_name)}${r.phone?`<div class="hint" style="font-size:10.5px" title="해돋이크루즈 연락처">☎ ${esc(r.phone.replace(/(\d{3})(\d{4})(\d{4})/,'$1-$2-$3'))}</div>`:''}</td>
-     <td class="c"><select data-k="relation"${dis}>${['본인','가족','지인','기타'].map(v=>`<option${v===r.relation?' selected':''}>${v}</option>`).join('')}</select></td>
+     <td class="c"><select data-k="relation"${dis}>${['본인','가족','지인','기타'].map(v=>`<option${v===r.relation?' selected':''}>${v}</option>`).join('')}</select><input type="text" data-k="actual_name" value="${esc(r.actual_name||'')}" placeholder="실제 이용객" maxlength="30" title="지인 본인의 이름 (재단이용대장 '지인' 칸)" style="margin-top:3px;font-size:11px;padding:3px 4px${r.relation==='지인'?'':';display:none'}"${dis}></td>
      <td class="c"><select data-k="use_type"${dis}>${['크루즈 승선','MD','선내매점'].map(v=>`<option${v===r.use_type?' selected':''}>${v}</option>`).join('')}</select></td>
      <td class="c"><input type="text" data-k="credit_org" list="wfOrgList" value="${esc(r.credit_org||'')}" placeholder="청구처 직접 입력" maxlength="40"${dis}></td>
      <td><input type="number" min="0" step="1" data-k="pax" value="${r.pax??''}" style="width:56px"${dis}></td>
@@ -1718,9 +1779,10 @@ function wfRender(){const tb=$('#wfBody');wfFoot();wfKpi(wfRows);const rows=wfRo
       g('credit_amt').value=Math.max(0,amt-(sp||0));};
     ['amount','pax','use_type'].forEach(k=>g(k).addEventListener('input',()=>recalc(k)));g('self_pay').addEventListener('input',()=>recalc('self_pay'));
     g('credit_amt').addEventListener('input',()=>{const amt=+g('amount').value;if(g('amount').value)g('self_pay').value=Math.max(0,amt-(+g('credit_amt').value||0));});
+    g('relation').addEventListener('change',()=>{g('actual_name').style.display=g('relation').value==='지인'?'':'none';});
     tr.querySelectorAll('input,select').forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();tr.querySelector('[data-save]').click();}}));});
   tb.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const tr=b.closest('tr');const g=k=>tr.querySelector(`[data-k="${k}"]`).value;const v=k=>g(k)===''?null:+g(k);
-    const p={id:+b.dataset.save,use_type:g('use_type'),relation:g('relation'),credit_org:g('credit_org').trim()||null,pax:v('pax'),voyage:v('voyage'),amount:v('amount'),self_pay:v('self_pay'),credit_amt:v('credit_amt'),note:g('note')};
+    const p={id:+b.dataset.save,use_type:g('use_type'),relation:g('relation'),actual_name:g('relation')==='지인'?g('actual_name').trim():null,credit_org:g('credit_org').trim()||null,pax:v('pax'),voyage:v('voyage'),amount:v('amount'),self_pay:v('self_pay'),credit_amt:v('credit_amt'),note:g('note')};
     if(tr.querySelector('[data-k="org_name"]')){p.org_name=g('org_name').trim();p.staff_name=g('staff_name').trim();if(p.org_name.length<2||p.staff_name.length<2){toast('소속기관·성명은 2자 이상이어야 합니다.',true);return;}}
     if(p.amount!=null&&(p.self_pay==null||p.credit_amt==null)){toast('본인부담·외상액을 확인하세요.',true);return;}
     if(p.amount!=null&&p.credit_amt>0&&!p.credit_org){toast('외상 귀속(청구처)을 입력하세요.',true);return;}
