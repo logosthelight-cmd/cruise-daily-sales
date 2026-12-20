@@ -131,7 +131,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       if (!RELATIONS.has(relation)) return bad("본인과의 관계를 선택해 주세요.");
       if (!USE_TYPES.has(use_type)) return bad("이용구분을 선택해 주세요.");
       const rc = await rosterCheck(org_name, staff_name);
-      if (rc.applies && !rc.found) return bad("임직원 명단에 없는 이름입니다. 명함상 성명을 확인해 주세요.");
+      if (rc.applies && !rc.found) return bad("성함 확인 부탁드립니다.");
       let actual_name: string | null = null;
       if (relation === "지인" && body.actual_name !== undefined) { actual_name = clean(body.actual_name, 30); if (actual_name.length < 2) return bad("실제 이용객 성명을 입력해 주세요."); } // 필수 여부는 폼에서 검사(구버전 폼 호환)
       let pax: number | null = null;
