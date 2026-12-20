@@ -80,7 +80,8 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
     <div class="f"><span>1. 명함상 소속기관 <em>*</em></span>
       <select id="orgSel"><option>HJ천주천보수련원</option><option selected>효정글로벌통일재단</option></select>
     </div>
-    <label class="f"><span>2. 명함상 성명 <em>*</em></span><input type="text" id="name" placeholder="예) 홍길동" maxlength="30" enterkeyhint="done"></label>
+    <label class="f"><span>2. 명함상 성명 <em>*</em></span><input type="text" id="name" placeholder="예) 홍길동 · 띄어쓰기 없이" maxlength="30" enterkeyhint="done" autocomplete="off"></label>
+    <div class="hint" id="rosterMsg" hidden style="margin-top:6px;font-weight:600;font-size:13px"></div>
 
     <div class="f"><span>3. 본인과의 관계 <em>*</em></span>
       <div class="seg" id="rel">
@@ -90,6 +91,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
         <input type="radio" name="rel" id="rel4" value="기타"><label for="rel4">기타</label>
       </div>
       <div class="hint">가족·지인이 이용하는 경우에도 명함상 임직원의 소속기관·성명을 적어 주세요.</div>
+      <div id="actWrap" hidden style="margin-top:10px"><span style="display:block;font-weight:700;font-size:14px;margin-bottom:6px">실제 이용객 성명 <em style="color:var(--red);font-style:normal">*</em> <small style="font-weight:500;color:var(--steel)">(지인 본인의 이름)</small></span><input type="text" id="actName" placeholder="예) 김철수" maxlength="30" autocomplete="off"></div>
     </div>
 
     <div class="f"><span>4. 이용구분 <em>*</em></span>
@@ -163,7 +165,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   function isCoffee(){return isCruise()&&val('voy')==='C';}
   function voyNum(){if(!isCruise()||val('voy')==='')return null;if(val('voy')==='C')return val('cof')?Number(val('cof')):null;return Number(val('voy'));}
   function telVal(){return $('#tel').value.replace(/\D/g,'');}
-  function syncBtn(){$('#cofWrap').hidden=!isCoffee();var sp=isSpecial(),cur=val('voy');document.querySelectorAll('#voy label').forEach(function(l){var i=document.getElementById(l.htmlFor);l.style.display=(sp&&i.value!==cur)?'none':'';});$('#voyTitle').textContent=sp?'5. 특별운항':'5. 항차';$('#btnBack').hidden=!sp;var need=isSunrise(),ok=telVal().length===11;$('#telWrap').hidden=!need;btn.disabled=need&&!ok;$('#telHint').style.color=need&&!ok?'':'var(--steel)';$('#telHint').textContent=ok?'입력 완료 ('+telVal().length+'/11)':'숫자 11자리를 입력하면 등록 버튼이 활성화됩니다. ('+telVal().length+'/11)';}
+  function syncBtn(){$('#cofWrap').hidden=!isCoffee();var sp=isSpecial(),cur=val('voy');document.querySelectorAll('#voy label').forEach(function(l){var i=document.getElementById(l.htmlFor);l.style.display=(sp&&i.value!==cur)?'none':'';});$('#voyTitle').textContent=sp?'5. 특별운항':'5. 항차';$('#btnBack').hidden=!sp;var need=isSunrise(),ok=telVal().length===11;$('#telWrap').hidden=!need;btn.disabled=(need&&!ok)||rosterBlocked();$('#telHint').style.color=need&&!ok?'':'var(--steel)';$('#telHint').textContent=ok?'입력 완료 ('+telVal().length+'/11)':'숫자 11자리를 입력하면 등록 버튼이 활성화됩니다. ('+telVal().length+'/11)';}
   function syncPax(){paxWrap.hidden=!isCruise();$('#voyWrap').hidden=!isCruise();syncBtn();}
   $('#btnBack').onclick=function(){document.querySelectorAll('#voy input,#cofWrap input').forEach(function(r){r.checked=false;});$('#tel').value='';err.textContent='';syncPax();$('#voyWrap').scrollIntoView({behavior:'smooth',block:'start'});};
   $('#tel').addEventListener('input',function(){var v=telVal().slice(0,11);if(this.value!==v)this.value=v;syncBtn();});
@@ -173,7 +175,34 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   $('#paxMinus').onclick=function(){paxEl.value=Math.max(1,paxVal()-1);};
   $('#paxPlus').onclick=function(){paxEl.value=paxVal()+1;};
   function fmtTs(iso){var d=new Date(iso);var z=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes());}
+  // ---- 임직원 명단 확인 (명단이 등록된 소속기관만 검사) ----
+  var roster={key:'',state:'none'},rosterT=null; // state: none | checking | ok | no
+  function rosterBlocked(){return !!roster&&(roster.state==='no'||roster.state==='checking');}
+  function rosterText(){var m=$('#rosterMsg'),st=roster.state;m.hidden=st==='none';
+    if(st==='checking'){m.style.color='var(--steel)';m.textContent='임직원 명단을 확인하는 중…';}
+    else if(st==='ok'){m.style.color='#1E7F4F';m.textContent='✓ 임직원 명단에서 확인되었습니다.';}
+    else if(st==='no'){m.style.color='var(--red)';m.textContent='임직원 명단에 없는 이름입니다. 명함상 성명을 띄어쓰기 없이 다시 확인해 주세요.';}
+    syncBtn();}
+  function rosterCheck(){var org=orgVal(),nm=$('#name').value.replace(/\s+/g,'');var key=org+'|'+nm;
+    if(!org||nm.length<2){roster={key:key,state:'none'};rosterText();return;}
+    if(roster.key===key&&roster.state!=='checking')return;
+    roster={key:key,state:'checking'};rosterText();
+    fetch(API,{method:'POST',body:JSON.stringify({작업:'명단확인',org_name:org,staff_name:nm}),headers:{'Content-Type':'text/plain'}})
+      .then(function(r){return r.json();})
+      .then(function(j){if(roster.key!==key)return;roster.state=(j&&j.ok&&j.applies)?(j.found?'ok':'no'):'none';rosterText();})
+      .catch(function(){if(roster.key!==key)return;roster.state='none';rosterText();});}
+  orgSel.addEventListener('change',rosterCheck);
+  $('#name').addEventListener('input',function(){var el=this,v=el.value.replace(/\s+/g,'');if(el.value!==v){var pos=el.selectionStart-(el.value.length-v.length);el.value=v;try{el.setSelectionRange(pos,pos);}catch(e){}}
+    clearTimeout(rosterT);if(roster.state!=='none'){roster.state='none';rosterText();}rosterT=setTimeout(rosterCheck,600);});
+  $('#name').addEventListener('blur',function(){clearTimeout(rosterT);rosterCheck();});
+  // ---- 관계=지인 → 실제 이용객 성명 ----
+  function isJiin(){return val('rel')==='지인';}
+  function syncAct(){$('#actWrap').hidden=!isJiin();}
+  document.querySelectorAll('#rel input').forEach(function(r){r.addEventListener('change',syncAct);});syncAct();
   function validate(){
+    if(roster.state==='checking')return '임직원 명단을 확인하는 중입니다. 잠시 후 다시 눌러 주세요.';
+    if(roster.state==='no')return '임직원 명단에 없는 이름입니다. 명함상 성명을 확인해 주세요.';
+    if(isJiin()&&$('#actName').value.trim().length<2)return '실제 이용객 성명을 입력해 주세요.';
     if(!$('#consent').checked)return '개인정보 수집·이용 동의에 체크해 주세요.';
     if(!orgSel.value)return '명함상 소속기관을 선택해 주세요.';
     if($('#name').value.trim().length<2)return '명함상 성명을 입력해 주세요.';
@@ -188,7 +217,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   frm.addEventListener('submit',function(e){
     e.preventDefault();
     var m=validate();err.textContent=m;if(m){return;}
-    var body={작업:'제출',consent:true,org_name:orgVal(),staff_name:$('#name').value.trim(),relation:val('rel'),use_type:val('use'),pax:isCruise()?paxVal():null,voyage:voyNum(),phone:isSunrise()?telVal():null,device_id:dev,website:$('#website').value};
+    var body={작업:'제출',consent:true,org_name:orgVal(),staff_name:$('#name').value.trim(),relation:val('rel'),use_type:val('use'),pax:isCruise()?paxVal():null,voyage:voyNum(),phone:isSunrise()?telVal():null,actual_name:isJiin()?$('#actName').value.trim():null,device_id:dev,website:$('#website').value};
     btn.disabled=true;btn.textContent='등록 중…';
     var ctrl=('AbortController' in window)?new AbortController():null;var tm=setTimeout(function(){if(ctrl)ctrl.abort();},20000);
     fetch(API,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'text/plain'},signal:ctrl?ctrl.signal:undefined})
@@ -196,14 +225,14 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
       .then(function(j){
         if(!j.ok)throw new Error(j.error||'등록 실패');
         $('#rNo').textContent=j.receipt_no||'';$('#rTime').textContent=fmtTs(j.submitted_at||new Date().toISOString());
-        $('#rOrg').textContent=body.org_name;$('#rName').textContent=body.staff_name;$('#rRel').textContent=body.relation;$('#rUse').textContent=body.use_type+(body.voyage===0?' · 해돋이크루즈':body.voyage===11?' · 커피 오마카세 1항차':body.voyage===12?' · 커피 오마카세 2항차':body.voyage?' · '+body.voyage+'항차':'')+(body.pax?' · '+body.pax+'명':'');
+        $('#rOrg').textContent=body.org_name;$('#rName').textContent=body.staff_name;$('#rRel').textContent=body.relation+(body.actual_name?' ('+body.actual_name+')':'');$('#rUse').textContent=body.use_type+(body.voyage===0?' · 해돋이크루즈':body.voyage===11?' · 커피 오마카세 1항차':body.voyage===12?' · 커피 오마카세 2항차':body.voyage?' · '+body.voyage+'항차':'')+(body.pax?' · '+body.pax+'명':'');
         frm.hidden=true;$('#done').hidden=false;window.scrollTo(0,0);
       })
       .catch(function(e){err.textContent=(e.name==='AbortError')?'서버 연결 시간 초과 — 통신 상태를 확인한 뒤 다시 눌러 주세요.':(e.message||'등록 실패');})
       .then(function(){clearTimeout(tm);btn.textContent='등록하기';syncBtn();});
   });
   $('#btnAgain').onclick=function(){
-    document.querySelectorAll('#rel input,#use input,#voy input,#cofWrap input').forEach(function(r){r.checked=false;});$('#consent').checked=false;err.textContent='';paxEl.value=1;$('#tel').value='';syncPax();
+    document.querySelectorAll('#rel input,#use input,#voy input,#cofWrap input').forEach(function(r){r.checked=false;});$('#consent').checked=false;err.textContent='';paxEl.value=1;$('#tel').value='';$('#actName').value='';syncAct();syncPax();
     $('#done').hidden=true;frm.hidden=false;window.scrollTo(0,0);
   };
 })();
