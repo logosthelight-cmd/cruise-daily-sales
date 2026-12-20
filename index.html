@@ -1736,7 +1736,9 @@ async function wfFoundation(){const sq=v=>String(v||'').replace(/\s+/g,'');
   if(!rows.length){toast('조회 기간에 재단(효정글로벌통일재단) 귀속 내역이 없습니다.',true);return;}
   const groups=FND_SHEETS.map(([ut,store])=>({sheet:ut,store,rows:rows.filter(r=>wfUT(r.use_type)===ut).map(r=>({date:r.use_date,staff:r.staff_name,rel:r.relation==='기타'?'지인':r.relation,actual:r.actual_name||(r.relation==='지인'?'(미입력)':''),total:r.amount,self:r.self_pay,credit:r.credit_amt}))})).filter(g=>g.rows.length);
   const noAmt=rows.filter(r=>r.amount==null).length,noAct=rows.filter(r=>r.relation==='지인'&&!r.actual_name).length;
-  let buf;try{const res=await fetch(FND_TPL+'?v='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('양식 파일을 찾을 수 없습니다 ('+res.status+')');buf=await res.arrayBuffer();}catch(e){toast(e.message,true);return;}
+  const urls=[...new Set([/^https?:/.test(location.protocol)?new URL(FND_TPL,location.href.split('#')[0].split('?')[0]).href:null,'https://logosthelight-cmd.github.io/cruise-daily-sales/'+FND_TPL].filter(Boolean))];
+  let buf=null,lastErr='';for(const u of urls){try{const res=await fetch(u+'?v='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);buf=await res.arrayBuffer();break;}catch(e){lastErr=e.message;}}
+  if(!buf){toast('양식 파일(foundation_ledger_template.xlsx)을 불러오지 못했습니다: '+lastErr,true);return;}
   try{const out=await buildFoundationLedger(ExcelJS,buf,groups);const from=$('#wfFrom').value,to=$('#wfTo').value;const name=`재단이용대장_가평크루즈_${from.replace(/-/g,'')}_${to.replace(/-/g,'')}.xlsx`;
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
     toast(`${name} 다운로드 (${rows.length}건)`+(noAmt?` · 금액 미입력 ${noAmt}건은 빈칸`:'')+(noAct?` · 지인 이름 미입력 ${noAct}건`:''),!!(noAmt||noAct));}
