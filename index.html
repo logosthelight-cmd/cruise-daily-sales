@@ -799,7 +799,8 @@ function makeProd(products,holidays){const pr=products||DEFAULT_PRODUCTS;const h
 function voyProduct(row,v,prod){const r=(prod||makeProd())(row.sales_date,v);return {name:row[`v${v}_product`]||r.name,time:row[`v${v}_time`]||r.time};}
 const DEFAULT_HOLIDAYS=['2026-01-01','2026-02-16','2026-02-17','2026-02-18','2026-03-01','2026-03-02','2026-05-05','2026-05-24','2026-05-25','2026-06-03','2026-06-06','2026-08-15','2026-08-17','2026-09-24','2026-09-25','2026-09-26','2026-10-03','2026-10-05','2026-10-09','2026-12-25'];
 function makeSched(schedule,holidays){const sc=schedule||DEFAULT_SCHEDULE;const hs=new Set(holidays||DEFAULT_HOLIDAYS);const cap=Number(sc.cap)||250;
-  const f=(date)=>{const mc=(sc.months||{})[date.slice(0,7)]||DEFAULT_WEEK;const wd=(mc.wd||[])[d2(date).getDay()]||[];if(!wd.length)return [];return hs.has(date)?(mc.hol||[]):wd;};
+  const f=(date)=>{const ov=(sc.days||{})[date];if(Array.isArray(ov))return ov.slice(); // 특정 날짜 예외(예: 1/1 특별운항만, 휴항 기간) — schedule.days["YYYY-MM-DD"]=[항차...]
+    const mc=(sc.months||{})[date.slice(0,7)]||DEFAULT_WEEK;const wd=(mc.wd||[])[d2(date).getDay()]||[];if(!wd.length)return [];return hs.has(date)?(mc.hol||[]):wd;};
   f.cap=cap;f.isHoliday=(d)=>hs.has(d);f.hasMonth=(ym)=>!!(sc.months||{})[ym];return f;}
 function denomFor(days,sched,a){sched=sched||makeSched();const perV=[0,0,0,0,0];let total=0;days.forEach(d=>{const vs=sched(d);vs.forEach(v=>perV[v-1]++);total+=vs.length;});
   if(a&&a.exNames)a.exNames.forEach(n=>{perV.push(a.ex[n].runs);total+=a.ex[n].runs;});return {perV,total,cap:sched.cap,days:days.length};}
