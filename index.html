@@ -305,6 +305,8 @@ table{border-collapse:collapse;width:100%}
       <tfoot><tr><td colspan="5" class="l"><button class="btn sm" data-add="대관">＋ 대관 추가</button></td></tr></tfoot></table></div>
     <div class="tblwrap"><table class="tbl itbl" id="itNight"><thead><tr><th class="l" style="width:90px">야간운항</th><th class="l">이벤트명</th><th style="width:140px">매출액</th><th style="width:90px">인원</th><th style="width:50px"></th></tr></thead>
       <tbody><tr><td class="c hint">1</td><td><input type="text" data-it="야간운항" data-k="name" placeholder="예) 달빛투어"></td><td><input type="number" min="0" step="1" data-it="야간운항" data-k="amount"></td><td><input type="number" min="0" step="1" data-it="야간운항" data-k="qty"></td><td></td></tr></tbody></table></div>
+    <div class="tblwrap"><table class="tbl itbl" id="itWarm"><thead><tr><th class="l" style="width:90px">온기세트</th><th class="l">비고 (선택)</th><th style="width:140px">매출액</th><th style="width:90px">세트 수</th><th style="width:50px"></th></tr></thead>
+      <tbody><tr><td class="c hint">1</td><td><input type="text" data-it="온기세트" data-k="name" placeholder="겨울 온기 세트 (담요·핫팩·티백) · 1세트 5,000원"></td><td><input type="number" min="0" step="1" data-it="온기세트" data-k="amount" id="itWarmAmt" title="세트 수 × 5,000원 자동 계산 (직접 수정 가능)"></td><td><input type="number" min="0" step="1" data-it="온기세트" data-k="qty" id="itWarmQty"></td><td class="c hint" title="승선권 옵션 — 항차 매출에 포함된 금액. 별도 집계용(굿즈샵 이관 예정)">포함</td></tr></tbody></table></div>
     <div class="tblwrap"><table class="tbl itbl" id="itVoucher"><thead><tr><th class="l" style="width:90px">상품권</th><th class="l">비고 (선택)</th><th style="width:140px">매출액</th><th style="width:90px">사용 매수</th><th style="width:50px"></th></tr></thead><tbody></tbody>
       <tfoot><tr><td colspan="5" class="l"><button class="btn sm" data-add="상품권">＋ 상품권 추가</button></td></tr></tfoot></table></div>
     <h3>일 단위 항목 (원, VAT포함)</h3>
@@ -724,7 +726,7 @@ function weekLabel(monday){const d=d2(monday);return `${String(d.getMonth()+1).p
 function weekFile(monday){const d=d2(monday);return `${String(d.getFullYear()).slice(2)}.${String(d.getMonth()+1).padStart(2,'0')}${Math.ceil(d.getDate()/7)}주차_주간매출.xlsx`;}
 function emptyRow(date){const r={sales_date:date};for(let v=1;v<=5;v++){PAX.forEach(k=>r[`v${v}_${k}`]=0);r[`v${v}_rev`]=0;r[`v${v}_status`]='운항';r[`v${v}_note`]=null;r[`v${v}_product`]=null;r[`v${v}_time`]=null;}
   r.etc_rev=0;r.hyojeong_rev=0;r.cvs_rev=0;r.goods_rev=0;r.extra_pax=0;r.extra_pax_note=null;r.pos_pax=null;r.memo=null;r.noshow_rev=0;r.noshow_pax=0;r.etc_note=null;r.items=[];r.extra_voyages=[];return r;}
-const KINDS=['단체','대관','야간운항','상품권'];const QTY_LABEL={단체:'명',대관:'명',야간운항:'명',상품권:'매'};
+const KINDS=['단체','대관','야간운항','상품권','온기세트'];const QTY_LABEL={단체:'명',대관:'명',야간운항:'명',상품권:'매',온기세트:'세트'};const WARM_PRICE=5000; // v2.16 겨울 온기 세트(27년 1~2월 승선권 옵션, 항차 매출에 포함 · 별도 집계)
 function itemsByKind(rows){const o={};KINDS.forEach(k=>o[k]={n:0,amount:0,qty:0,names:[]});rows.forEach(r=>(r.items||[]).forEach(it=>{const b=o[it.kind];if(!b)return;b.n++;b.amount+=Number(it.amount||0);b.qty+=Number(it.qty||0);if(it.name)b.names.push(it.name);}));return o;}
 function daysInMonth(ym){const [y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate();}
 /* ---------- 카톡 매출현황 텍스트 파서 ---------- */
@@ -1199,8 +1201,9 @@ function addItemRow(kind,it){const tb=$(ITEM_TBL[kind]+' tbody');const tr=docume
   tr.querySelector('button').onclick=()=>{tr.remove();[...tb.children].forEach((r,i)=>r.firstElementChild.textContent=i+1);recalc();};tb.appendChild(tr);bindRecalc();}
 function readItems(){const out=[];const rows={};$$('#tab-daily [data-it]').forEach(el=>{const key=el.dataset.it+'|'+(el.closest('tr').rowIndex);(rows[key]=rows[key]||{kind:el.dataset.it})[el.dataset.k]=el.type==='number'?(el.value===''?0:Number(el.value)):el.value.trim();});
   Object.values(rows).forEach(r=>{if(r.name||r.amount||r.qty)out.push({kind:r.kind,name:r.name||'',amount:r.amount||0,qty:r.qty||0});});return out;}
-function fillItems(items){Object.values(ITEM_TBL).forEach(sel=>$(sel+' tbody').innerHTML='');$$('#itNight [data-it]').forEach(el=>el.value='');
-  (items||[]).forEach(it=>{if(it.kind==='야간운항'){$$('#itNight [data-it]').forEach(el=>{const v=it[el.dataset.k];el.value=(v==null||v===0)?'':v;});}else if(ITEM_TBL[it.kind])addItemRow(it.kind,it);});}
+$('#itWarmQty').addEventListener('input',()=>{const q=Number($('#itWarmQty').value||0);$('#itWarmAmt').value=q?q*5000:'';recalc();});
+function fillItems(items){Object.values(ITEM_TBL).forEach(sel=>$(sel+' tbody').innerHTML='');$$('#itNight [data-it],#itWarm [data-it]').forEach(el=>el.value='');
+  (items||[]).forEach(it=>{if(it.kind==='야간운항'||it.kind==='온기세트'){$$(`#${it.kind==='야간운항'?'itNight':'itWarm'} [data-it]`).forEach(el=>{const v=it[el.dataset.k];el.value=(v==null||v===0)?'':v;});}else if(ITEM_TBL[it.kind])addItemRow(it.kind,it);});}
 function readForm(){const row=emptyRow(dDate.value);$$('#tab-daily [data-f]').forEach(el=>{row[el.dataset.f]=el.type==='number'?(el.value===''?0:Number(el.value)):(el.value||null);});
   row.etc_rev=Number($('#fEtc').value||0);row.hyojeong_rev=Number($('#fHyo').value||0);row.cvs_rev=Number($('#fCvs').value||0);row.goods_rev=Number($('#fGoods').value||0);
   row.pos_pax=$('#fPosPax').value===''?null:Number($('#fPosPax').value);row.etc_note=$('#fEtcNote').value.trim()||null;row.memo=$('#fMemo').value.trim()||null;
@@ -1399,12 +1402,12 @@ async function renderReport(force){const d=rDate.value||today();rDate.value=d;co
   if(a.noshow||a.noshowPax)h+=`<tr class="noshow"><td class="c"><b>노쇼</b></td><td class="c">-</td><td class="c">-</td><td colspan="4" class="l hint">운항합계 인원에 미포함</td>${num(a.noshowPax)}<td class="num">-</td>${num(a.noshow)}<td class="l">노쇼 매출 (운항 매출 합계에 포함)</td></tr>`;
   h+=`</tbody></table></div>`;
   // 매출 구성 + 참고 항목
-  const comp=[['항차 매출 (추가 항차 포함)',a.cruise]];if(a.noshow)comp.push(['노쇼 매출',a.noshow]);if(a.etc)comp.push([`기타 매출${row.etc_note?' · '+esc(row.etc_note):''}`,a.etc]);if(a.hyo)comp.push(['효정1호 매출',a.hyo]);
+  const comp=[['항차 매출 (추가 항차 포함)',a.cruise]];const warm=a.items['온기세트'];if(warm&&warm.amount)comp.push([`<span class="hint">└ 온기세트 ${fmt(warm.qty)}세트 <span style="font-weight:400">(항차 매출에 포함 · 별도 집계)</span></span>`,warm.amount]);if(a.noshow)comp.push(['노쇼 매출',a.noshow]);if(a.etc)comp.push([`기타 매출${row.etc_note?' · '+esc(row.etc_note):''}`,a.etc]);if(a.hyo)comp.push(['효정1호 매출',a.hyo]);
   let compH=`<h3>매출 구성</h3><table class="tbl"><tbody>${comp.map(([k,v])=>`<tr><td class="l">${k}</td>${num(v)}</tr>`).join('')}<tr class="sub"><td class="l">운항 매출 합계</td>${num(a.ops)}</tr>
     <tr><td class="l">선내 편의점</td>${num(a.cvs)}</tr><tr><td class="l">MD</td>${num(a.goods)}</tr><tr class="sub"><td class="l">소매 매출 합계</td>${num(a.retail)}</tr><tr class="grand"><td class="l">매출 합계 (운항+소매)</td><td class="num">${fmt(a.total)}</td></tr>${row.pos_pax!=null&&row.pos_pax!==''?`<tr><td class="l hint">포스상 인원 (참고)</td><td class="num">${fmt(row.pos_pax)} 명</td></tr>`:''}</tbody></table>`;
   const kinds=KINDS.filter(k=>a.items[k].n>0);let refH='';
   if(kinds.length){refH=`<h3>참고 항목 <span class="hint" style="font-weight:500">(항차 매출·인원에 포함된 내역)</span></h3><table class="tbl"><thead><tr><th class="c">구분</th><th class="l">내용</th><th>매출액</th><th>인원/매수</th></tr></thead><tbody>`;
-    kinds.forEach(k=>{const its=(row.items||[]).filter(it=>it.kind===k);its.forEach((it,i)=>{refH+=`<tr>${i===0?`<td class="c" rowspan="${its.length}"><b>${k}</b></td>`:''}<td class="l">${esc(it.name||'')}</td>${num(it.amount)}<td class="num">${it.qty?fmt(it.qty)+' '+QTY_LABEL[k]:'-'}</td></tr>`;});
+    kinds.forEach(k=>{const its=(row.items||[]).filter(it=>it.kind===k);its.forEach((it,i)=>{refH+=`<tr>${i===0?`<td class="c" rowspan="${its.length}"><b>${k}</b></td>`:''}<td class="l">${esc(it.name||(k==='온기세트'?'겨울 온기 세트 (승선권 옵션)':''))}</td>${num(it.amount)}<td class="num">${it.qty?fmt(it.qty)+' '+QTY_LABEL[k]:'-'}</td></tr>`;});
       if(its.length>=2){const sa=its.reduce((t,it)=>t+Number(it.amount||0),0),sq=its.reduce((t,it)=>t+Number(it.qty||0),0);refH+=`<tr class="sub"><td class="c" colspan="2">${k} 합계 <span class="hint" style="font-weight:500">(${its.length}건)</span></td>${num(sa)}<td class="num">${sq?fmt(sq)+' '+QTY_LABEL[k]:'-'}</td></tr>`;}});
     refH+=`</tbody></table>`;}
   h+=`<div class="two"><div>${compH}</div><div>${refH}${row.memo?`<h3>일 메모</h3><div class="memo">${esc(row.memo)}</div>`:''}</div></div>`;
