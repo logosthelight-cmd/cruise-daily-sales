@@ -1212,7 +1212,12 @@ function readForm(){const row=emptyRow(dDate.value);$$('#tab-daily [data-f]').fo
 function fillForm(row){dailyDirty=false;row=row||emptyRow(dDate.value);$$('#tab-daily [data-f]').forEach(el=>{const v=row[el.dataset.f];el.value=(v==null?'':(el.type==='number'&&v===0?'':v));if(el.tagName==='SELECT')el.value=v||'운항';});
   for(let v=1;v<=5;v++){const r=prod(row.sales_date||dDate.value,v);const pe=$(`[data-f="v${v}_product"]`),te=$(`[data-f="v${v}_time"]`);if(!pe.value)pe.value=r.name;if(!te.value)te.value=r.time;}
   const z=(v)=>(v==null||v===0)?'':v;$('#fEtc').value=z(row.etc_rev);$('#fHyo').value=z(row.hyojeong_rev);$('#fCvs').value=z(row.cvs_rev);$('#fGoods').value=z(row.goods_rev);
-  $('#fPosPax').value=row.pos_pax==null?'':row.pos_pax;$('#fEtcNote').value=row.etc_note||'';$('#fMemo').value=row.memo||'';fillItems(row.items);fillExtras(row.extra_voyages);recalc();}
+  $('#fPosPax').value=row.pos_pax==null?'':row.pos_pax;$('#fEtcNote').value=row.etc_note||'';$('#fMemo').value=row.memo||'';fillItems(row.items);fillExtras(row.extra_voyages);applySpecialDay(row.sales_date||dDate.value);recalc();}
+// v2.17 특별운항일: schedule.special["YYYY-MM-DD"]=[{name,time,product}] 가 있으면 정규 1~5항차 행을 숨기고(값이 있는 행은 유지) 추가 항차 행을 그 목록으로 미리 채움
+function applySpecialDay(d){const sp=((appCfg.schedule||{}).special||{})[d];const fixed=$$('#dBody tr:not(.xv):not(#xvAddRow)');
+  if(!sp||!sp.length){fixed.forEach(tr=>tr.hidden=false);return;}
+  fixed.forEach((tr,i)=>{const v=i+1;const has=PAX.some(k=>Number($(`[data-f="v${v}_${k}"]`).value||0))||Number($(`[data-f="v${v}_rev"]`).value||0);tr.hidden=!has;});
+  if(!$$('#dBody tr.xv').length)sp.forEach(e=>addExtraRow({name:e.name||'',time:e.time||'',product:e.product||''}));}
 function recalc(){const row=readForm();const a=aggregate([row]);
   const cap=sched.cap,vs=sched(dDate.value||today());for(let v=1;v<=5;v++){$('#c'+v+'pax').textContent=fmt(a.paxV[v-1]);$('#c'+v+'rate').textContent=pct(a.paxV[v-1]/cap);}
   $$('#dBody tr.xv').forEach(tr=>{let p=0;tr.querySelectorAll('[data-xk]').forEach(el=>{if(PAX.includes(el.dataset.xk))p+=Number(el.value||0);});tr.querySelector('.xpax').textContent=fmt(p);tr.querySelector('.xrate').textContent=pct(p/cap);});
@@ -1386,7 +1391,7 @@ async function renderReport(force){const d=rDate.value||today();rDate.value=d;co
   const a=aggregate([row]);const nRun=vs.length+a.exRuns;const rate=nRun?a.paxSum/(cap*nRun):0;
   const exk=(k)=>a.exNames.reduce((s,n)=>s+a.ex[n].pax[k],0);
   const num=(v,cls)=>`<td class="num${cls?' '+cls:''}">${v?fmt(v):'<span style="color:var(--stone)">-</span>'}</td>`;
-  let h=`<div class="rh"><div><h1>크루즈 사업본부 일일 매출 보고</h1><div class="sub">가평크루즈 · 단위: 원, VAT 포함${vs.length?` · 운항 스케줄 ${vs.map(v=>v+'항차').join('·')} (정원 ${cap}명)`:' · 스케줄상 휴무일'}</div></div>
+  let h=`<div class="rh"><div><h1>크루즈 사업본부 일일 매출 보고</h1><div class="sub">가평크루즈 · 단위: 원, VAT 포함${vs.length?` · 운항 스케줄 ${vs.map(v=>v+'항차').join('·')} (정원 ${cap}명)`:(((appCfg.schedule||{}).special||{})[d]||[]).length?` · 특별운항 ${(((appCfg.schedule||{}).special||{})[d]).map(e=>e.name).join('·')} (정원 ${cap}명)`:' · 스케줄상 휴무일'}</div></div>
     <div class="date"><b>${dateKo}</b><span>작성 ${esc(row.updated_by||'')} · ${esc(fmtTs(row.updated_at))}</span></div></div>`;
   h+=`<div class="kpi"><div><small>매출 합계</small><b class="num">${fmt(a.total)}</b></div><div><small>운항 매출</small><b class="num">${fmt(a.ops)}</b></div><div><small>소매 매출 (매점·MD)</small><b class="num">${fmt(a.retail)}</b></div>
     <div><small>탑승 인원</small><b class="num">${fmt(a.paxSum)}<span style="font-size:12px;font-weight:600"> 명</span></b></div><div><small>탑승률</small><b class="num">${nRun?pct(rate):'-'}</b></div><div><small>운항 횟수 (실제/예정)</small><b class="num">${a.runsTotal} / ${nRun}</b></div></div>`;
