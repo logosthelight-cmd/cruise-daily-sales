@@ -306,7 +306,7 @@ table{border-collapse:collapse;width:100%}
     <div class="tblwrap"><table class="tbl itbl" id="itNight"><thead><tr><th class="l" style="width:90px">야간운항</th><th class="l">이벤트명</th><th style="width:140px">매출액</th><th style="width:90px">인원</th><th style="width:50px"></th></tr></thead>
       <tbody><tr><td class="c hint">1</td><td><input type="text" data-it="야간운항" data-k="name" placeholder="예) 달빛투어"></td><td><input type="number" min="0" step="1" data-it="야간운항" data-k="amount"></td><td><input type="number" min="0" step="1" data-it="야간운항" data-k="qty"></td><td></td></tr></tbody></table></div>
     <div class="tblwrap"><table class="tbl itbl" id="itWarm"><thead><tr><th class="l" style="width:90px">온기세트</th><th class="l">비고 (선택)</th><th style="width:140px">매출액</th><th style="width:90px">세트 수</th><th style="width:50px"></th></tr></thead>
-      <tbody><tr><td class="c hint">1</td><td><input type="text" data-it="온기세트" data-k="name" placeholder="겨울 온기 세트 (담요·핫팩·티백) · 1세트 5,000원"></td><td><input type="number" min="0" step="1" data-it="온기세트" data-k="amount" id="itWarmAmt" title="세트 수 × 5,000원 자동 계산 (직접 수정 가능)"></td><td><input type="number" min="0" step="1" data-it="온기세트" data-k="qty" id="itWarmQty"></td><td class="c hint" title="승선권 옵션 — 항차 매출에 포함된 금액. 별도 집계용(굿즈샵 이관 예정)">포함</td></tr></tbody></table></div>
+      <tbody><tr><td class="c hint">1</td><td><input type="text" data-it="온기세트" data-k="name" placeholder="겨울 온기 세트 (담요·핫팩·티백) · 1세트 5,000원"></td><td><input type="number" min="0" step="1" data-it="온기세트" data-k="amount" id="itWarmAmt" title="세트 수 × 5,000원 자동 계산 (직접 수정 가능)"></td><td><input type="number" min="0" step="1" data-it="온기세트" data-k="qty" id="itWarmQty"></td><td class="c hint" title="승선권 옵션 — 항차 매출에 포함된 금액. 별도 집계용(MD 이관 예정)">포함</td></tr></tbody></table></div>
     <div class="tblwrap"><table class="tbl itbl" id="itVoucher"><thead><tr><th class="l" style="width:90px">상품권</th><th class="l">비고 (선택)</th><th style="width:140px">매출액</th><th style="width:90px">사용 매수</th><th style="width:50px"></th></tr></thead><tbody></tbody>
       <tfoot><tr><td colspan="5" class="l"><button class="btn sm" data-add="상품권">＋ 상품권 추가</button></td></tr></tfoot></table></div>
     <h3>일 단위 항목 (원, VAT포함)</h3>
@@ -314,8 +314,8 @@ table{border-collapse:collapse;width:100%}
     <table class="tbl" style="max-width:820px">
       <tr><th class="l" style="width:150px">효정1호 매출</th><td><input type="number" id="fHyo" min="0" step="1"></td>
           <th class="l" style="width:150px">포스상 인원 (선택)</th><td><input type="number" id="fPosPax" min="0" step="1" placeholder="비우면 미기재"></td></tr>
-      <tr><th class="l">선내 편의점 매출</th><td><input type="number" id="fCvs" min="0" step="1"></td>
-          <th class="l">굿즈샵 매출</th><td><input type="number" id="fGoods" min="0" step="1"></td></tr>
+      <tr><th class="l">선내 매점 매출</th><td><input type="number" id="fCvs" min="0" step="1"></td>
+          <th class="l">MD 매출</th><td><input type="number" id="fGoods" min="0" step="1"></td></tr>
       <tr><th class="l">기타 매출액</th><td><input type="number" id="fEtc" min="0" step="1"></td>
           <th class="l">기타 비고</th><td><input type="text" id="fEtcNote" placeholder="예) 상품권 판매, 촬영 협조" style="width:100%"></td></tr>
       <tr><th class="l">일 메모</th><td colspan="3"><input type="text" id="fMemo" placeholder="자유 메모" style="width:100%"></td></tr>
@@ -654,7 +654,7 @@ table{border-collapse:collapse;width:100%}
       <li>금액은 원 단위, VAT 포함. 인원은 항차별 현장일반·현장우대·현장무료·온라인 합계 + 항차 외 인원(대관 등).</li>
       <li>주차 = 월요일~일요일. 주차 이름은 월요일이 속한 달 기준 "MM월 N주차" (N = 그 달의 N번째 월요일). 예) 2026-01-05~11 = 01월 1주차.</li>
       <li>탑승률 = 인원 ÷ (정원 250 × 운항 스케줄상 항차 수). 항차별 열은 그 항차가 운항하는 날 수, 합계는 기간 내 전체 운항 항차 수. 설정 탭의 월별 운항 스케줄(요일별·공휴일)로 계산하며, 설정 없는 달은 기본 패턴(일·금·토 5항차, 월·화·목 1~3항차, 수 휴무). 결항·미운항도 분모에 포함.</li>
-      <li>운항 매출 합계 = 항차 매출 + 노쇼 + 기타 + 효정1호. 소매 = 선내 편의점 + 굿즈샵.</li>
+      <li>운항 매출 합계 = 항차 매출 + 노쇼 + 기타 + 효정1호. 소매 = 선내 매점 + MD.</li>
       <li>추가 항차(특별항차·야간운항·꽃페스타 등)는 일일 입력에서 "＋ 항차 추가"로 입력. 인원·매출은 가평크루즈 매출·합계(명)에 포함되고, 주간·월간 표에는 항차명별 열이 추가되며, 운항한 추가 항차는 예정·실제 운항 횟수와 탑승률 분모(정원×1)에 각각 더함.</li>
       <li>운항 횟수 = 입력된 날 중 운항 상태가 '운항'인 항차 수(미입력일은 제외). 스케줄에 없는 항차는 인원·매출이 입력된 경우에만 실제 운항으로 셈. 운항율 = 실제 운항 횟수 ÷ 스케줄상 예정 운항 횟수.</li>
       <li>단체·대관·야간운항·상품권은 참고 항목: 매출·인원이 항차 매출·인원에 이미 포함되어 있어 합계에 더하지 않음. 노쇼 인원도 합계(명)에 미포함.</li>
@@ -864,8 +864,8 @@ function buildDaySheet(wb,row,opt){opt=opt||{};const L=layout(opt.extras||extras
   setCell(ws,'B18','효정1호 매출',{font:fnt(10),align:CENTER});full(18);setCell(ws,'C18',row.hyojeong_rev||0,{font:fnt(10),nf:NUM,align:RIGHTV});
   setCell(ws,'B19','운항 매출 합계',{font:fnt(11,true),align:CENTER});full(19);setCell(ws,'C19',{formula:`${T}11+C12+C17+C18`},{font:fnt(11,true),nf:NUM,align:RIGHTV});
   ws.mergeCells('A20:A22');setCell(ws,'A20','소 매',{font:fnt(11),align:CENTER});
-  setCell(ws,'B20','선내 편의점 매출',{font:fnt(10),align:CENTER});full(20);setCell(ws,'C20',row.cvs_rev||0,{font:fnt(10),nf:NUM_,align:RIGHTV});
-  setCell(ws,'B21','굿즈샵 매출',{font:fnt(10),align:CENTER});full(21);setCell(ws,'C21',row.goods_rev||0,{font:fnt(10),nf:NUM_,align:RIGHTV});
+  setCell(ws,'B20','선내 매점 매출',{font:fnt(10),align:CENTER});full(20);setCell(ws,'C20',row.cvs_rev||0,{font:fnt(10),nf:NUM_,align:RIGHTV});
+  setCell(ws,'B21','MD 매출',{font:fnt(10),align:CENTER});full(21);setCell(ws,'C21',row.goods_rev||0,{font:fnt(10),nf:NUM_,align:RIGHTV});
   setCell(ws,'B22','소매 매출 합계',{font:fnt(11,true),align:CENTER});full(22);setCell(ws,'C22',{formula:'C20+C21'},{font:fnt(11,true),nf:NUM_,align:RIGHTV});
   ws.mergeCells('A23:B23');setCell(ws,'A23','매출 합계(운항+소매)',{font:fnt(11,true),align:CENTER});
   full(23);setCell(ws,'C23',{formula:'C19+C22'},{font:fnt(14,true),nf:NUM_,align:RIGHTV});
@@ -908,8 +908,8 @@ function bodyFooter(ws,L,denom,cvs,goods){const T=L.T,J=L.J;const full=(r)=>ws.m
   setCell(ws,'B20','효정1호 매출',{font:fnt(10),align:CENTER});full(20);
   setCell(ws,'B21','운항 매출 합계',{font:fnt(11,true),align:CENTER});full(21);setCell(ws,'C21',{formula:`${T}13+C14+C19+C20`},{font:fnt(11,true),nf:NUM,align:RIGHTV});
   ws.mergeCells('A22:A24');setCell(ws,'A22','소 매',{font:fnt(11),align:CENTER});
-  setCell(ws,'B22','선내 편의점 매출',{font:fnt(10),align:CENTER});full(22);setCell(ws,'C22',cvs,{font:fnt(10),nf:NUM_,align:RIGHTV});
-  setCell(ws,'B23','굿즈샵 매출',{font:fnt(10),align:CENTER});full(23);setCell(ws,'C23',goods,{font:fnt(10),nf:NUM_,align:RIGHTV});
+  setCell(ws,'B22','선내 매점 매출',{font:fnt(10),align:CENTER});full(22);setCell(ws,'C22',cvs,{font:fnt(10),nf:NUM_,align:RIGHTV});
+  setCell(ws,'B23','MD 매출',{font:fnt(10),align:CENTER});full(23);setCell(ws,'C23',goods,{font:fnt(10),nf:NUM_,align:RIGHTV});
   setCell(ws,'B24','소매 매출 합계',{font:fnt(11,true),align:CENTER});full(24);setCell(ws,'C24',{formula:'C22+C23'},{font:fnt(11,true),nf:NUM_,align:RIGHTV});
   ws.mergeCells('A25:B25');setCell(ws,'A25','매출 합계(운항+소매)',{font:fnt(11,true),align:CENTER});
   full(25);setCell(ws,'C25',{formula:'C21+C24'},{font:fnt(14,true),nf:NUM_,align:RIGHTV});
@@ -1323,7 +1323,7 @@ $('#wxRefresh').onclick=()=>loadWeather(dDate.value,true);
 /* ============ 동시 수정 방지 · 실시간 갱신 (v2.8) ============ */
 let dailyDirty=false,vlogDirty=false,cfCtx=null;
 const FIELD_LABEL=(k)=>{const m=k.match(/^v(\d)_(\w+)$/);if(m){const L={adult:'현장일반',disc:'현장우대',free:'현장무료',online:'온라인',rev:'매출',status:'운항',note:'비고',product:'상품',time:'시간'};return `${m[1]}항차 ${L[m[2]]||m[2]}`;}
-  return {etc_rev:'기타 매출',etc_note:'기타 비고',hyojeong_rev:'효정1호',cvs_rev:'선내 편의점',goods_rev:'굿즈샵',pos_pax:'포스상 인원',memo:'일 메모',noshow_rev:'노쇼 매출',noshow_pax:'노쇼 인원',items:'참고 항목',extra_voyages:'추가 항차',extra_pax:'항차 외 인원',extra_pax_note:'항차 외 비고'}[k]||k;};
+  return {etc_rev:'기타 매출',etc_note:'기타 비고',hyojeong_rev:'효정1호',cvs_rev:'선내 매점',goods_rev:'MD',pos_pax:'포스상 인원',memo:'일 메모',noshow_rev:'노쇼 매출',noshow_pax:'노쇼 인원',items:'참고 항목',extra_voyages:'추가 항차',extra_pax:'항차 외 인원',extra_pax_note:'항차 외 비고'}[k]||k;};
 const fmtVal=(k,v)=>{if(v==null||v==='')return '-';if(k==='items')return (v||[]).map(i=>`${i.kind} ${i.name||''} ${fmt(i.amount)}원/${fmt(i.qty)}`).join(', ')||'-';
   if(k==='extra_voyages')return (v||[]).map(e=>`${e.name}${e.time?'('+e.time+')':''} ${fmt(e.rev)}원`).join(', ')||'-';if(typeof v==='number')return fmt(v);return String(v);};
 function diffDaily(theirs,mine){const keys=Object.keys(mine).filter(k=>!['sales_date','updated_by','device_id','updated_at','created_at','weather'].includes(k));const out=[];
@@ -1409,7 +1409,7 @@ async function renderReport(force){const d=rDate.value||today();rDate.value=d;co
   // 매출 구성 + 참고 항목
   const comp=[['항차 매출 (추가 항차 포함)',a.cruise]];const warm=a.items['온기세트'];if(warm&&warm.amount)comp.push([`<span class="hint">└ 온기세트 ${fmt(warm.qty)}세트 <span style="font-weight:400">(항차 매출에 포함 · 별도 집계)</span></span>`,warm.amount]);if(a.noshow)comp.push(['노쇼 매출',a.noshow]);if(a.etc)comp.push([`기타 매출${row.etc_note?' · '+esc(row.etc_note):''}`,a.etc]);if(a.hyo)comp.push(['효정1호 매출',a.hyo]);
   let compH=`<h3>매출 구성</h3><table class="tbl"><tbody>${comp.map(([k,v])=>`<tr><td class="l">${k}</td>${num(v)}</tr>`).join('')}<tr class="sub"><td class="l">운항 매출 합계</td>${num(a.ops)}</tr>
-    <tr><td class="l">선내 편의점</td>${num(a.cvs)}</tr><tr><td class="l">MD</td>${num(a.goods)}</tr><tr class="sub"><td class="l">소매 매출 합계</td>${num(a.retail)}</tr><tr class="grand"><td class="l">매출 합계 (운항+소매)</td><td class="num">${fmt(a.total)}</td></tr>${row.pos_pax!=null&&row.pos_pax!==''?`<tr><td class="l hint">포스상 인원 (참고)</td><td class="num">${fmt(row.pos_pax)} 명</td></tr>`:''}</tbody></table>`;
+    <tr><td class="l">선내 매점</td>${num(a.cvs)}</tr><tr><td class="l">MD</td>${num(a.goods)}</tr><tr class="sub"><td class="l">소매 매출 합계</td>${num(a.retail)}</tr><tr class="grand"><td class="l">매출 합계 (운항+소매)</td><td class="num">${fmt(a.total)}</td></tr>${row.pos_pax!=null&&row.pos_pax!==''?`<tr><td class="l hint">포스상 인원 (참고)</td><td class="num">${fmt(row.pos_pax)} 명</td></tr>`:''}</tbody></table>`;
   const kinds=KINDS.filter(k=>a.items[k].n>0);let refH='';
   if(kinds.length){refH=`<h3>참고 항목 <span class="hint" style="font-weight:500">(항차 매출·인원에 포함된 내역)</span></h3><table class="tbl"><thead><tr><th class="c">구분</th><th class="l">내용</th><th>매출액</th><th>인원/매수</th></tr></thead><tbody>`;
     kinds.forEach(k=>{const its=(row.items||[]).filter(it=>it.kind===k);its.forEach((it,i)=>{refH+=`<tr>${i===0?`<td class="c" rowspan="${its.length}"><b>${k}</b></td>`:''}<td class="l">${esc(it.name||(k==='온기세트'?'겨울 온기 세트 (승선권 옵션)':''))}</td>${num(it.amount)}<td class="num">${it.qty?fmt(it.qty)+' '+QTY_LABEL[k]:'-'}</td></tr>`;});
@@ -1458,10 +1458,10 @@ $('#kkApply').onclick=async()=>{if(!session){showLogin('login');return;}const re
   dDate.value=pk.date;$('#dLock').hidden=true;
   try{if(!cache[pk.date]||!worklogByDate[pk.date])await loadRange(pk.date,pk.date);}catch(e){}
   const existing=cache[pk.date];
-  if(existing&&!confirm(`${pk.date} 에 이미 저장된 데이터가 있습니다 (${existing.updated_by||''}). 항차·편의점·굿즈샵 값을 카톡 내용으로 덮어쓸까요?\n(노쇼·참고 항목·기타·효정1호·메모는 유지됩니다)`)){res.textContent='취소됨';return;}
+  if(existing&&!confirm(`${pk.date} 에 이미 저장된 데이터가 있습니다 (${existing.updated_by||''}). 항차·선내 매점·MD 값을 카톡 내용으로 덮어쓸까요?\n(노쇼·참고 항목·기타·효정1호·메모는 유지됩니다)`)){res.textContent='취소됨';return;}
   const row=applyKakao(existing?JSON.parse(JSON.stringify(existing)):emptyRow(pk.date),pk);
   fillForm(row);renderWorklog();await loadWeather(pk.date);
-  const vs=[...Object.keys(pk.voy).map(v=>v+'항차'),...pk.extras.map(e=>'['+e.name+']')].join('·');const lines=[`${pk.date} · ${vs} 읽음 · 편의점 ${pk.cvs==null?'-':fmt(pk.cvs)} · 굿즈샵 ${pk.goods==null?'-':fmt(pk.goods)}${pk.noshowRev!=null?' · 노쇼 '+fmt(pk.noshowRev)+'원 '+(pk.noshowPax||0)+'명':''}${pk.memo.length?' · 메모 '+pk.memo.length+'줄':''}${pk.cafe!=null?' · (마리나카페 '+fmt(pk.cafe)+'원은 앱 항목이 아니라 제외)':''}`];
+  const vs=[...Object.keys(pk.voy).map(v=>v+'항차'),...pk.extras.map(e=>'['+e.name+']')].join('·');const lines=[`${pk.date} · ${vs} 읽음 · 선내 매점 ${pk.cvs==null?'-':fmt(pk.cvs)} · MD ${pk.goods==null?'-':fmt(pk.goods)}${pk.noshowRev!=null?' · 노쇼 '+fmt(pk.noshowRev)+'원 '+(pk.noshowPax||0)+'명':''}${pk.memo.length?' · 메모 '+pk.memo.length+'줄':''}${pk.cafe!=null?' · (마리나카페 '+fmt(pk.cafe)+'원은 앱 항목이 아니라 제외)':''}`];
   if(pk.warnings.length){res.style.color='var(--red)';lines.push('⚠ '+pk.warnings.join('\n⚠ '));lines.push('수치가 맞지 않아 자동 저장하지 않았습니다. 내용을 확인하고 저장 버튼을 눌러 주세요.');res.textContent=lines.join('\n');return;}
   if($('#kkAuto').checked){const okd=await saveDay();lines.push(okd?'✔ 검증 통과 → 저장했습니다.':'검증 통과했지만 저장되지 않았습니다 (다른 사용자 저장과 충돌 또는 오류). 안내창을 확인하세요.');}else lines.push('검증 통과. 저장 버튼을 눌러 주세요.');
   res.textContent=lines.join('\n');};
@@ -1510,13 +1510,13 @@ function summaryTable(a,days,titleCols){ // 양식 표 HTML (1~5항차 + 추가 
   h+=`<tr><td class="l">기타</td><td class="num" colspan="${NC}">${fmt(a.etc)}</td></tr>`;
   h+=`<tr><td class="l">효정1호 매출</td><td class="num" colspan="${NC}">${fmt(a.hyo)}</td></tr>`;
   h+=`<tr class="sub"><td class="l">운항 매출 합계</td><td class="num" colspan="${NC}">${fmt(a.ops)}</td></tr>`;
-  h+=`<tr><td class="l">선내 편의점 매출</td><td class="num" colspan="${NC}">${fmt(a.cvs)}</td></tr>`;
-  h+=`<tr><td class="l">굿즈샵 매출</td><td class="num" colspan="${NC}">${fmt(a.goods)}</td></tr>`;
+  h+=`<tr><td class="l">선내 매점 매출</td><td class="num" colspan="${NC}">${fmt(a.cvs)}</td></tr>`;
+  h+=`<tr><td class="l">MD 매출</td><td class="num" colspan="${NC}">${fmt(a.goods)}</td></tr>`;
   h+=`<tr class="sub"><td class="l">소매 매출 합계</td><td class="num" colspan="${NC}">${fmt(a.retail)}</td></tr>`;
   h+=`<tr class="grand"><td class="l">매출 합계 (운항+소매)</td><td class="num" colspan="${NC}">${fmt(a.total)}</td></tr></tbody></table>`;
   return h;}
 function dailyTable(days){ // 일별 내역 표
-  let h=`<table class="tbl"><thead><tr><th>일자</th><th>인원(명)</th><th>크루즈 매출</th><th>노쇼</th><th>기타</th><th>효정1호</th><th>운항 합계</th><th>편의점</th><th>굿즈샵</th><th>소매 합계</th><th>매출 합계</th><th class="l">참고 항목 · 비고</th></tr></thead><tbody>`;
+  let h=`<table class="tbl"><thead><tr><th>일자</th><th>인원(명)</th><th>크루즈 매출</th><th>노쇼</th><th>기타</th><th>효정1호</th><th>운항 합계</th><th>선내 매점</th><th>MD</th><th>소매 합계</th><th>매출 합계</th><th class="l">참고 항목 · 비고</th></tr></thead><tbody>`;
   const T=aggregate(days.map(d=>cache[d]).filter(Boolean));
   days.forEach(d=>{const r=cache[d];const dt=d2(d);const lab=`${dt.getMonth()+1}/${dt.getDate()}(${WD[dt.getDay()]})`;
     if(!r){h+=`<tr><td class="c">${lab}</td><td class="c" colspan="10" style="color:var(--stone)">미입력</td><td></td></tr>`;return;}
@@ -1559,7 +1559,7 @@ async function renderMonth(force){const ym=mMonth.value||today().slice(0,7);cons
   $('#mSub').textContent=`입력 ${rows.length}/${dim}일 · 단위: 원, VAT포함`;
   $('#mTable').innerHTML=summaryTable(a,monthDays);
   const rb={};monthDays.forEach(d=>{if(cache[d])rb[d]=cache[d];});const weeks=weeksOfMonth(ym,rb);
-  let h=`<table class="tbl"><thead><tr><th>주차</th><th>기간</th><th>입력일</th><th>인원(명)</th><th>크루즈 매출</th><th>기타</th><th>효정1호</th><th>운항 합계</th><th>편의점</th><th>굿즈샵</th><th>소매 합계</th><th>매출 합계</th></tr></thead><tbody>`;
+  let h=`<table class="tbl"><thead><tr><th>주차</th><th>기간</th><th>입력일</th><th>인원(명)</th><th>크루즈 매출</th><th>기타</th><th>효정1호</th><th>운항 합계</th><th>선내 매점</th><th>MD</th><th>소매 합계</th><th>매출 합계</th></tr></thead><tbody>`;
   weeks.forEach(w=>{const wa=w.agg;h+=`<tr><td class="c"><a href="#" data-goweek="${w.monday}">${w.label}</a></td><td class="c">${w.monday.slice(5).replace('-','/')}~${w.sunday.slice(5).replace('-','/')}</td><td class="num">${wa.days}</td><td class="num">${fmt(wa.paxTotal)}</td><td class="num">${fmt(wa.cruise)}</td><td class="num">${fmt(wa.etc)}</td><td class="num">${fmt(wa.hyo)}</td><td class="num"><b>${fmt(wa.ops)}</b></td><td class="num">${fmt(wa.cvs)}</td><td class="num">${fmt(wa.goods)}</td><td class="num"><b>${fmt(wa.retail)}</b></td><td class="num"><b>${fmt(wa.total)}</b></td></tr>`;});
   h+=`<tr class="tot"><td class="c" colspan="2">합계</td><td class="num">${a.days}</td><td class="num">${fmt(a.paxTotal)}</td><td class="num">${fmt(a.cruise)}</td><td class="num">${fmt(a.etc)}</td><td class="num">${fmt(a.hyo)}</td><td class="num">${fmt(a.ops)}</td><td class="num">${fmt(a.cvs)}</td><td class="num">${fmt(a.goods)}</td><td class="num">${fmt(a.retail)}</td><td class="num">${fmt(a.total)}</td></tr></tbody></table><div class="hint">※ 월을 걸치는 주차는 이 달에 속한 날짜만 집계</div>`;
   $('#mWeeks').innerHTML=h;$$('#mWeeks [data-goweek]').forEach(el=>el.onclick=(e)=>{e.preventDefault();wDate.value=el.dataset.goweek;showTab('week');});
