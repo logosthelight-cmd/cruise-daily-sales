@@ -1840,13 +1840,16 @@ $('#wfQrClose').onclick=()=>{$('#wfQrBox').hidden=true;};
 // 일일 보고용: 해당 날짜 임직원 할인 내역(취소 제외)이 있을 때만 표 HTML 반환, 없거나 조회 실패면 ''
 async function wfReportSection(d){if(!session)return '';let rows=[];try{rows=((await wfApi('조회',{from:d,to:d})).rows||[]).filter(r=>r.status!=='취소');}catch(e){return '';}
   if(!rows.length)return '';
-  // 인쇄 1페이지(A4 세로, 표 영역 약 876px)에 모두 들어가도록 행 수에 따라 글자 크기 자동 조정(10.5px ~ 6.5px). 최소 크기로도 넘치면(약 60건 초과) 다음 페이지로 이어짐
-  const raw=(876/(rows.length+2)-5)/1.35, fs=Math.max(6.5,Math.min(10.5,raw)).toFixed(1), flow=raw<6.5;
-  const num=(v)=>`<td class="num">${v==null||v===''?'<span style="color:var(--stone)">-</span>':fmt(v)}</td>`;const sum=(k,f)=>rows.filter(f||(()=>true)).reduce((a,r)=>a+(+r[k]||0),0);const noAmt=rows.filter(r=>r.amount==null).length;
-  let h=`<div class="pb"></div><div class="rh"><div><h1>임직원 할인 이용 보고</h1><div class="sub">가평크루즈 · 천원단지 임직원 할인 · ${esc(d)}</div></div></div><div class="wfpage${flow?' flow':''}"><h3>천원단지 임직원 할인 이용 <span class="hint" style="font-weight:500">(QR 등록 ${rows.length}건 · 금액은 매표·POS 기준 입력값${noAmt?` · <span style="color:var(--red)">금액 미입력 ${noAmt}건</span>`:''})</span></h3><div class="tblwrap"><table class="tbl wf" style="font-size:${fs}px"><thead><tr><th class="c" style="width:36px">No</th><th class="l">소속기관</th><th class="c">성명</th><th class="c">관계</th><th class="c">이용구분</th><th>인원</th><th>이용금액</th><th>본인부담</th><th>외상액</th><th class="c">외상 귀속</th><th class="c">상태</th></tr></thead><tbody>`;
-  rows.forEach((r,i)=>{h+=`<tr><td class="c">${i+1}</td><td class="l" style="white-space:normal">${esc(r.org_name)}</td><td class="c">${esc(r.staff_name)}</td><td class="c">${esc(r.relation)}</td><td class="c">${esc(r.use_type)}</td>${num(r.pax)}${num(r.amount)}${num(r.self_pay)}${num(r.credit_amt)}<td class="c">${esc(r.credit_org||'-')}</td><td class="c">${esc(r.status)}</td></tr>`;});
-  h+=`<tr class="tot"><td class="c" colspan="5">합계 · 이용 ${rows.length}건 · 이용객 ${fmt(sum('pax'))}명</td>${num(sum('pax'))}${num(sum('amount'))}${num(sum('self_pay'))}${num(sum('credit_amt'))}<td class="c" colspan="2">-</td></tr></tbody></table></div><div class="hint" style="margin-top:4px">외상 귀속별 합계 — ${wfCreditOrgs(rows).map(o=>`${esc(o)} ${fmt(sum('credit_amt',r=>r.credit_org===o))}원`).join(' · ')||'없음'}${sum('credit_amt',r=>!r.credit_org)?` · <span style="color:var(--red)">귀속 미정 ${fmt(sum('credit_amt',r=>!r.credit_org))}원</span>`:''}</div></div>`;
-  return h;}
+  // 접수 건을 늘어놓지 않고 승선 / MD(선내매점 포함)로 나눠 소속기관별 건수·금액 합계만 보여 준다
+  const noAmt=rows.filter(r=>r.amount==null).length, noOrg=rows.filter(r=>!r.credit_org&&+r.credit_amt>0).reduce((a,r)=>a+(+r.credit_amt),0);
+  const cells=(a)=>`<td class="num">${fmt(a.length)}건</td>`+['amount','self_pay','credit_amt'].map(k=>`<td class="num">${fmt(a.reduce((t,r)=>t+(+r[k]||0),0))}</td>`).join('');
+  const rank=o=>WF_ORG_SUGGEST.indexOf(o)+1||99;
+  let h=`<div class="pb"></div><div class="rh"><div><h1>임직원 할인 이용 보고</h1><div class="sub">가평크루즈 · 천원단지 임직원 할인 · ${esc(d)}</div></div></div><div class="wfpage"><h3>소속기관별 이용 합계 <span class="hint" style="font-weight:500">(단위: 원${noAmt?` · <span style="color:var(--red)">금액 미입력 ${noAmt}건</span>`:''}${noOrg?` · <span style="color:var(--red)">외상 귀속 미정 ${fmt(noOrg)}원</span>`:''})</span></h3><div class="tblwrap"><table class="tbl wf" style="width:100%;font-size:12px"><thead><tr><th class="c">구분</th><th class="l">소속기관</th><th>건수</th><th>이용금액</th><th>본인부담</th><th>외상액</th></tr></thead><tbody>`;
+  [['크루즈 승선',r=>r.use_type==='크루즈 승선'],['MD (선내매점 포함)',r=>r.use_type!=='크루즈 승선']].forEach(([label,f])=>{const g=rows.filter(f);if(!g.length)return;
+    const orgs=[...new Set(g.map(r=>r.org_name))].sort((x,y)=>rank(x)-rank(y)||x.localeCompare(y,'ko'));
+    orgs.forEach((o,i)=>{h+=`<tr>${i?'':`<td class="c" rowspan="${orgs.length+1}"><b>${label}</b></td>`}<td class="l">${esc(o)}</td>${cells(g.filter(r=>r.org_name===o))}</tr>`;});
+    h+=`<tr class="sub"><td class="l">소계</td>${cells(g)}</tr>`;});
+  return h+`<tr class="tot"><td class="c" colspan="2">합계</td>${cells(rows)}</tr></tbody></table></div></div>`;}
 
 // 월간 임직원 할인현황 PDF (A4 세로, 매월 외상 정산용) — 조회 기간 기준, 취소 건 제외
 const wfUT=u=>u==='굿즈샵'?'MD':u; // PDF 표기: 굿즈샵 → MD
