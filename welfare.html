@@ -164,7 +164,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   function isCoffee(){return isCruise()&&val('voy')==='C';}
   function voyNum(){if(!isCruise()||val('voy')==='')return null;if(val('voy')==='C')return val('cof')?Number(val('cof')):null;return Number(val('voy'));}
   function telVal(){return $('#tel').value.replace(/\D/g,'');}
-  var HIDE_AFTER={'0':'2026-12-27'}; // 항차 값별 노출 마감일(KST, 이 날짜까지만 표시 · 다음 날부터 숨김) — 0=해돋이크루즈
+  var HIDE_AFTER={'0':'2027-01-01'}; // 항차 값별 노출 마감일(KST, 이 날짜까지만 표시 · 다음 날부터 숨김) — 0=해돋이크루즈
   function kstToday(){return new Date(Date.now()+9*3600000).toISOString().slice(0,10);}
   function expired(v){return !!HIDE_AFTER[v]&&kstToday()>HIDE_AFTER[v];}
   function syncBtn(){$('#cofWrap').hidden=!isCoffee();var sp=isSpecial(),cur=val('voy');document.querySelectorAll('#voy label').forEach(function(l){var i=document.getElementById(l.htmlFor);l.style.display=((sp&&i.value!==cur)||expired(i.value))?'none':'';});$('#voyTitle').textContent=(window.VOY_NO||'5')+'. '+(sp?'특별운항':'항차');$('#btnBack').hidden=!sp;var need=isSunrise(),ok=telVal().length===11;$('#telWrap').hidden=!need;btn.disabled=(need&&!ok)||rosterBlocked();$('#telHint').style.color=need&&!ok?'':'var(--steel)';$('#telHint').textContent=ok?'입력 완료 ('+telVal().length+'/11)':'숫자 11자리를 입력하면 등록 버튼이 활성화됩니다. ('+telVal().length+'/11)';}
