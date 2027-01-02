@@ -73,7 +73,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
 
   <!-- ===== 입력 ===== -->
   <form id="frm" class="card" autocomplete="off" novalidate>
-    <h1>임직원 할인 이용 등록</h1>
+    <h1 id="ttl">임직원 할인 이용 등록</h1>
     <div class="sub">명함을 매표 직원에게 보여주신 뒤, 아래 내용을 입력하고 완료 화면을 제시해 주세요. (약 30초)</div>
 
 
@@ -93,7 +93,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
       <div class="hint">가족·지인이 이용하는 경우에도 명함상 임직원의 소속기관·성명을 적어 주세요.</div>
     </div>
 
-    <div class="f"><span>4. 이용구분 <em>*</em></span>
+    <div class="f" id="useWrap"><span>4. 이용구분 <em>*</em></span>
       <div class="seg three" id="use">
         <input type="radio" name="use" id="use1" value="크루즈 승선"><label for="use1">크루즈 승선</label>
         <input type="radio" name="use" id="use2" value="굿즈샵"><label for="use2">굿즈샵</label>
@@ -167,12 +167,18 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
   var HIDE_AFTER={'0':'2026-12-27'}; // 항차 값별 노출 마감일(KST, 이 날짜까지만 표시 · 다음 날부터 숨김) — 0=해돋이크루즈
   function kstToday(){return new Date(Date.now()+9*3600000).toISOString().slice(0,10);}
   function expired(v){return !!HIDE_AFTER[v]&&kstToday()>HIDE_AFTER[v];}
-  function syncBtn(){$('#cofWrap').hidden=!isCoffee();var sp=isSpecial(),cur=val('voy');document.querySelectorAll('#voy label').forEach(function(l){var i=document.getElementById(l.htmlFor);l.style.display=((sp&&i.value!==cur)||expired(i.value))?'none':'';});$('#voyTitle').textContent=sp?'5. 특별운항':'5. 항차';$('#btnBack').hidden=!sp;var need=isSunrise(),ok=telVal().length===11;$('#telWrap').hidden=!need;btn.disabled=(need&&!ok)||rosterBlocked();$('#telHint').style.color=need&&!ok?'':'var(--steel)';$('#telHint').textContent=ok?'입력 완료 ('+telVal().length+'/11)':'숫자 11자리를 입력하면 등록 버튼이 활성화됩니다. ('+telVal().length+'/11)';}
+  function syncBtn(){$('#cofWrap').hidden=!isCoffee();var sp=isSpecial(),cur=val('voy');document.querySelectorAll('#voy label').forEach(function(l){var i=document.getElementById(l.htmlFor);l.style.display=((sp&&i.value!==cur)||expired(i.value))?'none':'';});$('#voyTitle').textContent=(window.VOY_NO||'5')+'. '+(sp?'특별운항':'항차');$('#btnBack').hidden=!sp;var need=isSunrise(),ok=telVal().length===11;$('#telWrap').hidden=!need;btn.disabled=(need&&!ok)||rosterBlocked();$('#telHint').style.color=need&&!ok?'':'var(--steel)';$('#telHint').textContent=ok?'입력 완료 ('+telVal().length+'/11)':'숫자 11자리를 입력하면 등록 버튼이 활성화됩니다. ('+telVal().length+'/11)';}
   function syncPax(){paxWrap.hidden=!isCruise();$('#voyWrap').hidden=!isCruise();syncBtn();}
   $('#btnBack').onclick=function(){document.querySelectorAll('#voy input,#cofWrap input').forEach(function(r){r.checked=false;});$('#tel').value='';err.textContent='';syncPax();$('#voyWrap').scrollIntoView({behavior:'smooth',block:'start'});};
   $('#tel').addEventListener('input',function(){var v=telVal().slice(0,11);if(this.value!==v)this.value=v;syncBtn();});
   document.querySelectorAll('#voy input').forEach(function(r){r.addEventListener('change',syncBtn);});
-  document.querySelectorAll('#use input').forEach(function(r){r.addEventListener('change',syncPax);});syncPax();
+  document.querySelectorAll('#use input').forEach(function(r){r.addEventListener('change',syncPax);});
+  // ---- QR 분리: ?m=cruise (크루즈 탑승 전용) / ?m=retail (소매: 굿즈샵·선내매점 전용) / 없음 = 전체 ----
+  var MODE=(new URLSearchParams(location.search).get('m')||'').toLowerCase();
+  if(MODE==='cruise'){$('#ttl').textContent='임직원 할인 · 크루즈 탑승 등록';$('#use1').checked=true;$('#useWrap').hidden=true;window.VOY_NO='4';
+    document.querySelectorAll('#paxWrap>span').forEach(function(e){e.innerHTML=e.innerHTML.replace('6. 탑승 인원','5. 탑승 인원');});}
+  else if(MODE==='retail'){$('#ttl').textContent='임직원 할인 · 소매(굿즈샵·선내매점) 등록';$('#use1').disabled=true;document.querySelector('label[for="use1"]').style.display='none';$('#use').classList.remove('three');$('#use').style.gridTemplateColumns='1fr 1fr';}
+  syncPax();
   function paxVal(){var n=parseInt(paxEl.value,10);return isNaN(n)?0:n;}
   $('#paxMinus').onclick=function(){paxEl.value=Math.max(1,paxVal()-1);};
   $('#paxPlus').onclick=function(){paxEl.value=paxVal()+1;};
@@ -229,7 +235,7 @@ label.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var
       .then(function(){clearTimeout(tm);btn.textContent='등록하기';syncBtn();});
   });
   $('#btnAgain').onclick=function(){
-    document.querySelectorAll('#rel input,#use input,#voy input,#cofWrap input').forEach(function(r){r.checked=false;});$('#consent').checked=false;err.textContent='';paxEl.value=1;$('#tel').value='';syncPax();
+    document.querySelectorAll('#rel input,#use input,#voy input,#cofWrap input').forEach(function(r){r.checked=false;});if(MODE==='cruise')$('#use1').checked=true;$('#consent').checked=false;err.textContent='';paxEl.value=1;$('#tel').value='';syncPax();
     $('#done').hidden=true;frm.hidden=false;window.scrollTo(0,0);
   };
 })();
